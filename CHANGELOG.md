@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- Upgrade to Mortis Engine 0.1.9. Security scans check dependency coverage by directory and package ecosystem. Reviews and scans redact GitHub App installation tokens from diffs and findings.
-- The first incremental review after upgrading from Engine 0.1.8 rechecks the full diff and keeps open findings from the saved history. Keep your existing `MORTIS_STATE_KEY`.
+## 0.2.5 - 2026-11-28
+
+Mortis Action now installs Mortis Engine 0.1.9. When upgrading from v0.2.4, keep your workflow permissions and `MORTIS_STATE_KEY`. The first incremental PR review checks the full diff and carries forward open findings from saved history.
+
+- Security scans now check each supported manifest against dependency inventory from the same directory and package ecosystem. If inventory is missing, the Action returns exit code 2 and lists the affected manifest in the JSON report's `problems` field. Scans recognize PEP 751 Python lockfiles and can verify an empty npm project from its manifest and lockfile.
+- If a scan response reaches the provider's output limit and the provider reports token usage, Mortis can request a shorter response once for that task within the same token budget. If a later source request fails, findings already validated during recovery still go to assessment.
+- Reviews and scans redact GitHub App installation tokens from diffs and saved findings, even when the token belongs to another connection.
 
 ## 0.2.4 - 2026-11-27
 

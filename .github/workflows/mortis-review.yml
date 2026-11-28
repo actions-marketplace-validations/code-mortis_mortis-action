@@ -31,7 +31,7 @@ jobs:
       group: mortis-review-${{ github.event.pull_request.number || github.event.issue.number }}
       queue: max
     steps:
-      - uses: code-mortis/mortis-action@18ea3af2b07679bdc77df49b0016a4e826114dec # v0.2.4
+      - uses: code-mortis/mortis-action@1c726fd12f14bee0170ff1a41ac13d90ba27db6f # v0.2.4
         id: mortis
         with:
           provider: opencode-go

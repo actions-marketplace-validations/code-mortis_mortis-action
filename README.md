@@ -5,7 +5,7 @@ Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons
 ## Review pull requests
 
 1. Copy [the review workflow](.github/workflows/mortis-review.yml) to `.github/workflows/mortis-review.yml` on your default branch.
-2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.9/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
+2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.8/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
 3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.4, which installs Mortis Engine 0.1.8.
 
 **Public GitHub.com repositories.** Starting December 2, 2026, automatic reviews using `pull_request_target` require an applicable Actions event policy. In your repository or organization's workflow execution protections, allow that event specifically for `.github/workflows/mortis-review.yml`. Policy Insights shows which runs the default rule would block. To keep the default protection, retain the `issue_comment` trigger and have a maintainer post `/mortis review` in the PR conversation. [GitHub announcement](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) · [Workflow execution settings](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
@@ -100,7 +100,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@8958be81830c059c680bc293cdbf6724090b5f03 # v0.2.3
+      - uses: code-mortis/mortis-action@1c726fd12f14bee0170ff1a41ac13d90ba27db6f # v0.2.4
         with:
           base: origin/main
           head: ${{ inputs.head }}
@@ -112,7 +112,7 @@ jobs:
 
 ## Scan a revision
 
-The v0.2.3 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
+The v0.2.4 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
 
 ```yaml
 name: Mortis security scan
@@ -130,7 +130,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@8958be81830c059c680bc293cdbf6724090b5f03 # v0.2.3
+      - uses: code-mortis/mortis-action@1c726fd12f14bee0170ff1a41ac13d90ba27db6f # v0.2.4
         with:
           command: scan
           provider: openai
@@ -140,7 +140,9 @@ jobs:
           MORTIS_API_KEY: ${{ secrets.MORTIS_API_KEY }}
 ```
 
-The v0.2.3 scan summary shows severity counts and coverage. Enable `retain-scan-findings` to keep a seven-day Markdown artifact listing each finding's severity, title, and location at the scanned revision. People with access to the run's artifacts can download the index. Raw JSON and full Markdown reports are separate runner-local outputs.
+The scan summary shows severity counts and coverage. Enable `retain-scan-findings` to keep a seven-day Markdown artifact listing each finding's severity, title, and location at the scanned revision. People with access to the run's artifacts can download the index. Raw JSON and full Markdown reports are separate runner-local outputs.
+
+With Engine 0.1.9, each supported manifest needs dependency inventory for its own directory and package ecosystem. If a scan is partial, check `problems` in the JSON report for manifests that lack inventory. Python projects can use PEP 751 lockfiles such as `pylock.toml`.
 
 ## Repository configuration and reports
 
