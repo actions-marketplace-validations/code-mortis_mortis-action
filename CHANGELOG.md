@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Upgrade to Mortis Engine 0.1.9. Security scans check dependency coverage by directory and package ecosystem. Reviews and scans redact GitHub App installation tokens from diffs and findings.
+- The first incremental review after upgrading from Engine 0.1.8 rechecks the full diff and keeps open findings from the saved history. Keep your existing `MORTIS_STATE_KEY`.
+
 ## 0.2.4 - 2026-11-27
 
 Mortis Action now installs Mortis Engine 0.1.8. When upgrading from v0.2.3, keep your existing workflow permissions and `MORTIS_STATE_KEY`. The first incremental PR review checks the full diff to establish a fresh baseline and carries forward open findings from saved history.
