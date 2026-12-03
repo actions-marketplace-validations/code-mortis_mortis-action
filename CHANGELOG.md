@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- Upgrade to Mortis Engine 0.1.11. Review exclusions are narrower. Files such as `.github/actions/code-review/action.yml` and `src/api.key.ts` are eligible for reviews and security scans again. Names with a `.pem`, `.key`, `.p12` or `.pfx` part, such as `server.key.bak`, stay excluded.
-- The Engine file policy version changes from 2 to 3. The first incremental PR review after upgrading checks the full diff. Keep your existing `MORTIS_STATE_KEY`.
+## 0.2.6 - 2026-12-03
+
+Mortis Action now installs Mortis Engine 0.1.11. When upgrading from v0.2.5, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine file policy version changes from 2 to 3, so the first incremental PR review checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
+
+- Reviews and security scans include files that earlier releases excluded. Review tool folder exclusions match only a folder whose own name starts with a dot and ends with `review`, such as `.codereview/`. Files such as `.github/actions/code-review/action.yml` are eligible again.
+- Private key exclusions no longer exclude program source with a key suffix in its name, such as `src/api.key.ts`. Any other name with a `.pem`, `.key`, `.p12` or `.pfx` part stays excluded, such as `server.key.bak` and `cert.pem.in`.
 
 ## 0.2.5 - 2026-11-28
 

@@ -6,7 +6,7 @@ Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons
 
 1. Copy [the review workflow](.github/workflows/mortis-review.yml) to `.github/workflows/mortis-review.yml` on your default branch.
 2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.11/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
-3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.4, which installs Mortis Engine 0.1.8.
+3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.5, which installs Mortis Engine 0.1.9.
 
 **Public GitHub.com repositories.** Starting December 2, 2026, automatic reviews using `pull_request_target` require an applicable Actions event policy. In your repository or organization's workflow execution protections, allow that event specifically for `.github/workflows/mortis-review.yml`. Policy Insights shows which runs the default rule would block. To keep the default protection, retain the `issue_comment` trigger and have a maintainer post `/mortis review` in the PR conversation. [GitHub announcement](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) · [Workflow execution settings](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
 
@@ -71,6 +71,8 @@ Set `incremental = true` under `[review]` in the target branch's `mortis.toml`. 
 
 With Engine 0.1.8, reviews of deleted or renamed files can find callers through package-relative Python imports and shell paths with escaped spaces. Incremental reviews also recheck previously reviewed Python importers when a module-level function is removed, switches between sync and async, or changes how existing calls bind arguments. Adding a compatible optional parameter still allows reuse. Fully reverting a previously reviewed file change can trigger a fresh review of the remaining diff.
 
+With Engine 0.1.11, reviews and scans include files that earlier releases excluded, such as `src/api.key.ts` and `.github/actions/code-review/action.yml`. Names with a `.pem`, `.key`, `.p12` or `.pfx` part, such as `server.key.bak`, stay excluded. The first incremental review after upgrading checks the full diff.
+
 Set `skip_unchanged = true` to reuse compatible coverage when the head tree is identical, including complete caller coverage. The job summary and PR comment list reviewed and reused files and the reason for reuse. The PR comment keeps its previous change overview when identical content was already reviewed, along with earlier open findings from saved history.
 
 Generate a key with `openssl rand -base64 32` and store it as the `MORTIS_STATE_KEY` repository secret. The bundled workflow passes the key to the action and grants `actions: read`. For a custom workflow, add those settings and serialize review jobs per PR using a concurrency group. Use an action revision that includes incremental review support.
@@ -100,7 +102,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@1c726fd12f14bee0170ff1a41ac13d90ba27db6f # v0.2.4
+      - uses: code-mortis/mortis-action@635b2f27aa9c4ac1a8f00370fee052a015f6e306 # v0.2.5
         with:
           base: origin/main
           head: ${{ inputs.head }}
@@ -112,7 +114,7 @@ jobs:
 
 ## Scan a revision
 
-The v0.2.4 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
+The v0.2.5 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
 
 ```yaml
 name: Mortis security scan
@@ -130,7 +132,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@1c726fd12f14bee0170ff1a41ac13d90ba27db6f # v0.2.4
+      - uses: code-mortis/mortis-action@635b2f27aa9c4ac1a8f00370fee052a015f6e306 # v0.2.5
         with:
           command: scan
           provider: openai
