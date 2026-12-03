@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Upgrade to Mortis Engine 0.1.11. Review exclusions are narrower. Files such as `.github/actions/code-review/action.yml` and `src/api.key.ts` are eligible for reviews and security scans again. Names with a `.pem`, `.key`, `.p12` or `.pfx` part, such as `server.key.bak`, stay excluded.
+- The Engine file policy version changes from 2 to 3. The first incremental PR review after upgrading checks the full diff. Keep your existing `MORTIS_STATE_KEY`.
+
 ## 0.2.5 - 2026-11-28
 
 Mortis Action now installs Mortis Engine 0.1.9. When upgrading from v0.2.4, keep your workflow permissions and `MORTIS_STATE_KEY`. The first incremental PR review checks the full diff and carries forward open findings from saved history.
