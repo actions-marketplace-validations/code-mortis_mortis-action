@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.8 - 2026-12-06
+
+Mortis Action now installs Mortis Engine 0.1.13. When upgrading from v0.2.7, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
+
+- New reviews send the same review and assessment requests as v0.2.7.
+- Saved reviews and pinned assessment inputs record their assessment policy. A resumed review or a retried assessment keeps the policy it started with. A run saved by Engine 0.1.12 resumes with the current policy, and a run saved by an earlier Engine resumes with the evidence bar from before 0.1.12.
+
 ## 0.2.7 - 2026-12-06
 
 Mortis Action now installs Mortis Engine 0.1.12. When upgrading from v0.2.6, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine review prompt changes, so the first incremental PR review checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
