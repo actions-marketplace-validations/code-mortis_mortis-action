@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.2.7 - 2026-12-06
+
+Mortis Action now installs Mortis Engine 0.1.12. When upgrading from v0.2.6, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine review prompt changes, so the first incremental PR review checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
+
+- Reviews report likely defects, including failures on unchanged lines that a changed caller, lock, contract or control flow makes reachable. Assessment still checks the trigger, consequence and source evidence of every candidate. It confirms a defect when normal operation can trigger it and the supplied source does not rule it out.
+- With `review_sensitivity = "low_noise"` in `mortis.toml`, each confirmed candidate gets a second assessment that tries to refute it. Only findings that survive are reported. This uses more assessment requests, so a tight `assessment_token_budget` may need to be raised.
+- A discovery result that cannot be parsed gets one repair request when its token usage is known.
+
 ## 0.2.6 - 2026-12-03
 
 Mortis Action now installs Mortis Engine 0.1.11. When upgrading from v0.2.5, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine file policy version changes from 2 to 3, so the first incremental PR review checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
