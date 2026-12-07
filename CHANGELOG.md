@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.2.9 - 2026-12-07
+
+Mortis Action now installs Mortis Engine 0.1.16. When upgrading from v0.2.8, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version and the new test target policy are part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
+
+- Reviews now include test files as review targets by default, for example `test_*.py`, `*.test.ts` and files under `__tests__/`. A PR that changes tests therefore uses more tokens. Fixtures, snapshots, `testdata` and generated files stay excluded. To exclude tests again, add their globs to `[review].exclusions` in `mortis.toml` on the base branch, for example `exclusions = "tests/**, **/test_*.py, **/*.test.ts"`. `/mortis ask` and `/mortis preview` also see test files now.
+- Code graph context now also reads test files. A repository with many tests can exceed the default graph limits. The review then continues without graph context. Raise `[review.code_graph_limits]` or exclude tests to keep it.
+- `[review].second_pass = "candidates"` in `mortis.toml` limits the optional second discovery pass to units whose first pass nominated a candidate. `second_pass = true` still revisits every unit.
+- When a discovery request for several units fails validation after its repair, the Engine retries each unit separately instead of failing all of them as `invalid_result`.
+- Anthropic and Bedrock Claude connections no longer fail with HTTP 400 on review schemas. Schemas that Anthropic rejects as too large are sent once more without the constraint, and the answer is still checked against the full schema. These rejections now report `schema_too_large` or `schema_unsupported` instead of `provider_error`.
+
 ## 0.2.8 - 2026-12-06
 
 Mortis Action now installs Mortis Engine 0.1.13. When upgrading from v0.2.7, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
