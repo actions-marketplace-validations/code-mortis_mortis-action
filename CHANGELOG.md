@@ -6,6 +6,12 @@
 
 Mortis Action now installs Mortis Engine 0.1.16. When upgrading from v0.2.8, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version and the new test target policy are part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
 
+### Fixed
+
+- v0.2.3 through v0.2.8 fail before any step runs on current GitHub-hosted runners with `Unrecognized function: 'cancelled'` in `action.yml`. The final step now reads the cancellation state from `job.status`. Upgrade to v0.2.9 to run reviews, comparisons and scans again.
+
+### Engine 0.1.16
+
 - Reviews now include test files as review targets by default, for example `test_*.py`, `*.test.ts` and files under `__tests__/`. A PR that changes tests therefore uses more tokens. Fixtures, snapshots, `testdata` and generated files stay excluded. To exclude tests again, add their globs to `[review].exclusions` in `mortis.toml` on the base branch, for example `exclusions = "tests/**, **/test_*.py, **/*.test.ts"`. `/mortis ask` and `/mortis preview` also see test files now.
 - Code graph context now also reads test files. A repository with many tests can exceed the default graph limits. The review then continues without graph context. Raise `[review.code_graph_limits]` or exclude tests to keep it.
 - `[review].second_pass = "candidates"` in `mortis.toml` limits the optional second discovery pass to units whose first pass nominated a candidate. `second_pass = true` still revisits every unit.
