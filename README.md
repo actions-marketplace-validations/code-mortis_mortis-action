@@ -6,7 +6,7 @@ Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons
 
 1. Copy [the review workflow](.github/workflows/mortis-review.yml) to `.github/workflows/mortis-review.yml` on your default branch.
 2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.16/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
-3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.8, which installs Mortis Engine 0.1.13.
+3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.9, which installs Mortis Engine 0.1.16.
 
 **Public GitHub.com repositories.** Starting December 2, 2026, automatic reviews using `pull_request_target` require an applicable Actions event policy. In your repository or organization's workflow execution protections, allow that event specifically for `.github/workflows/mortis-review.yml`. Policy Insights shows which runs the default rule would block. To keep the default protection, retain the `issue_comment` trigger and have a maintainer post `/mortis review` in the PR conversation. [GitHub announcement](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) · [Workflow execution settings](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
 
@@ -104,7 +104,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@dce4da440c2f1b1844e25a04152c4e9a90d12ada # v0.2.8
+      - uses: code-mortis/mortis-action@0a3f25fd3722fb1e5e1ec7b1aeb5d0d9becf8533 # v0.2.9
         with:
           base: origin/main
           head: ${{ inputs.head }}
@@ -116,7 +116,7 @@ jobs:
 
 ## Scan a revision
 
-The v0.2.8 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
+The v0.2.9 example below installs a checksum-verified Trivy 0.76.2 on Linux X64 and ARM64. Pass `ref` to select another local revision. The default is the commit that triggered the workflow. Scans in v0.2.0 fail because it installs Trivy 0.76.0, while Engine 0.1.5 requires 0.76.2.
 
 ```yaml
 name: Mortis security scan
@@ -134,7 +134,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: code-mortis/mortis-action@dce4da440c2f1b1844e25a04152c4e9a90d12ada # v0.2.8
+      - uses: code-mortis/mortis-action@0a3f25fd3722fb1e5e1ec7b1aeb5d0d9becf8533 # v0.2.9
         with:
           command: scan
           provider: openai
