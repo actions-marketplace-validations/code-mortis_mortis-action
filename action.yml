@@ -137,7 +137,8 @@ runs:
         MORTIS_SUPERSEDED: ${{ steps.mortis.outputs.superseded }}
         MORTIS_HISTORY_UNAVAILABLE: ${{ steps.mortis.outputs.history-unavailable }}
         MORTIS_UPLOAD_FAILED: ${{ steps.history.outcome == 'failure' || steps.finding-index.outcome == 'failure' }}
-        MORTIS_CANCELLED: ${{ cancelled() }}
+        # Status functions such as cancelled() are valid only in a composite step's `if`.
+        MORTIS_CANCELLED: ${{ job.status == 'cancelled' }}
         MORTIS_FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
         MORTIS_GITHUB_TOKEN: ${{ github.token }}
       run: python -I "$GITHUB_ACTION_PATH/run_mortis.py" --finish

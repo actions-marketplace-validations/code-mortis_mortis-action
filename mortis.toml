@@ -10,3 +10,4 @@ assessment_token_budget = 1000000
 summary_token_budget = 500000
 max_output_tokens = 0
 incremental = true
+second_pass = true

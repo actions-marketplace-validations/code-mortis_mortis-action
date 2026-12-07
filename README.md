@@ -1,11 +1,11 @@
 # Mortis Action
 
-Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons, and security scans. This revision installs [Mortis Engine 0.1.13](https://pypi.org/project/mortis-engine/0.1.13/) on a Linux runner and uses your AI provider connection. Engine analysis sends eligible source and diffs to that provider.
+Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons, and security scans. This revision installs [Mortis Engine 0.1.16](https://pypi.org/project/mortis-engine/0.1.16/) on a Linux runner and uses your AI provider connection. Engine analysis sends eligible source and diffs to that provider.
 
 ## Review pull requests
 
 1. Copy [the review workflow](.github/workflows/mortis-review.yml) to `.github/workflows/mortis-review.yml` on your default branch.
-2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.13/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
+2. Add the `MORTIS_API_KEY` repository secret and set the action's `provider` to an [Engine provider preset for the bundled workflow](https://pypi.org/project/mortis-engine/0.1.16/#connect-with-environment-variables). Set the `MORTIS_MODEL` repository variable if `mortis.toml` does not set a review model.
 3. Pin the action to a reviewed commit SHA. The bundled workflow pins v0.2.8, which installs Mortis Engine 0.1.13.
 
 **Public GitHub.com repositories.** Starting December 2, 2026, automatic reviews using `pull_request_target` require an applicable Actions event policy. In your repository or organization's workflow execution protections, allow that event specifically for `.github/workflows/mortis-review.yml`. Policy Insights shows which runs the default rule would block. To keep the default protection, retain the `issue_comment` trigger and have a maintainer post `/mortis review` in the PR conversation. [GitHub announcement](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) · [Workflow execution settings](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
@@ -165,6 +165,8 @@ max_files = 40
 exclusions = "vendor/**"
 timeout_seconds = 600
 ```
+
+To enable the Engine's optional second discovery pass in PR reviews and branch comparisons, set `second_pass = true` under `[review]`. With Engine 0.1.16, `second_pass = "candidates"` limits that pass to units where the first pass nominated a candidate. The second pass uses more tokens. Since Engine 0.1.16, reviews include test files by default. Add their globs to `exclusions` to skip them.
 
 The engine supplies defaults when the file is absent and rejects invalid configuration before contacting the provider. A model in the effective Engine settings takes precedence over the action’s `model` input. The provider preset and API key come from the workflow. Use the optional `protocol` and `base-url` inputs to override the preset’s connection settings.
 
