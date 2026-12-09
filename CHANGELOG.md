@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.10 - 2026-12-09
+
 Mortis Action now installs Mortis Engine 0.1.17. When upgrading from v0.2.9, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
 
 ### Engine 0.1.17
