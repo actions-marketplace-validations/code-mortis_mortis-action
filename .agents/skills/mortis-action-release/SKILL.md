@@ -64,10 +64,10 @@ as the draft description, with the tag as the release title.
 
 ## Synchronize the site
 
-Read the site's `README.md` and `package.json`. Edit the affected Action guides,
-docs index and homepage examples identified in the public-surface map.
+Read the site's `README.md` and `package.json`. Edit the affected Action guides
+and homepage examples identified in the public-surface map.
 
-Keep Setup, CI and the docs index on the same Action release when updating their
+Keep Setup, CI and the Action index on the same Action release when updating their
 recommended version. Update the Action guides' Engine pin when the dependency
 changes. Keep historical caveats tied to their releases and preserve bookmarked
 headings. If headings or routes move, check `src/data/doc-bookmarks.ts`,

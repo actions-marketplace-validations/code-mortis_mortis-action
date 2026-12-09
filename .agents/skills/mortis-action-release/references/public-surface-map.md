@@ -28,7 +28,7 @@ its own Engine pin.
 | Consumer workflow, provider references, secrets and permissions | `src/content/docs/docs/action/setup.md` |
 | PR commands, comments and incremental review state | `src/content/docs/docs/action/pull-requests.md` |
 | Branch comparisons, scan compatibility and reports | `src/content/docs/docs/action/ci.md` |
-| Checked release references and homepage Action setup example | `src/content/docs/docs/index.mdx`, `src/components/review-desk/content.ts` |
+| Homepage Action setup example | `src/components/review-desk/content.ts` |
 | Product navigation, moved routes and headings | `src/data/doc-sections.ts`, `src/data/doc-bookmarks.ts`, `src/pages/docs/[oldGuide].astro` and `tests/site.test.ts` |
 | Site validation | `package.json`, `bun.lock`, `tests/site.test.ts`; build before testing generated routes and headings |
 
