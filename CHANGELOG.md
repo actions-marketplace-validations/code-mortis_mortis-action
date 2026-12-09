@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Mortis Action now installs Mortis Engine 0.1.17. When upgrading from v0.2.9, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
+
+### Engine 0.1.17
+
+- Reviews now also report low-severity issues in the changed code: style, formatting, naming, readability, maintainability, test, documentation and accessibility problems. Reviews publish more findings and use more tokens. In a small Engine benchmark, token use was about 2.1 times that of 0.1.16 and grounded precision fell from 83.3% to 73.5%. Check `token_budget` and `assessment_token_budget` in `mortis.toml`. Set `inline-min-severity: medium` to keep low-severity findings out of inline comments. With `fail-on-severity: low`, these findings can block a PR.
+- A discovery result that is invalid after the model used every source round now gets its one repair request. Before, the file failed with `invalid_result` or `malformed_response`, and its findings were lost.
+- Code graph context reads more valid syntax in JSX, TypeScript, JavaScript, Python, C, C++, Rust and Java. One unparsable file no longer stops graph extraction for the whole repository. Graph context now requires the parser image `mortis-engine-parser:0.1.5`. Without it, the review continues without graph context.
+
 ## 0.2.9 - 2026-12-07
 
 Mortis Action now installs Mortis Engine 0.1.16. When upgrading from v0.2.8, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version and the new test target policy are part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.
