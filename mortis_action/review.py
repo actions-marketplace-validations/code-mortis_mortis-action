@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from itertools import batched
 from pathlib import Path
 
+from .checks import fully_covered
 from .github import (
     BOT,
     COMMENT_BODY_LIMIT,
@@ -318,9 +319,26 @@ def prepare_inline(report, finding, lines, markers, threads, repo, workflow_pyth
     return InlineComment(marker, payload)
 
 
+def dismiss_resolved(api, report):
+    """Remove open findings whose thread a user with write access resolved. Return how many were removed."""
+    rows = [row for row in report.get("history", []) if row["status"] == "open"]
+    open_ids = {finding.get("id") for finding in report["findings"]} | {row["id"] for row in rows}
+    open_ids.discard(None)
+    dismissed = open_ids and open_ids & api.dismissed_findings()
+    if dismissed:
+        report["findings"] = [finding for finding in report["findings"] if finding.get("id") not in dismissed]
+        for row in rows:
+            if row["id"] in dismissed:
+                row["status"] = "dismissed"
+        report["dismissed_findings"] = sorted(dismissed)
+    return len(dismissed)
+
+
 def resolve_verified(api, report, threads, delivery):
-    if (not threads or report["status"] not in {"completed", "skipped"}
-            or report.get("workflow_status") != "completed" or report["coverage"].get("waived")):
+    complete = report["status"] in {"completed", "skipped"} and report.get("workflow_status") == "completed"
+    # An uncertain verdict on another finding does not weaken a completed "fixed" verification.
+    uncertain_only = report["status"] in {"completed", "skipped", "partial"} and fully_covered(report)
+    if not threads or report["coverage"].get("waived") or not (complete or uncertain_only):
         return True
     verified = {
         (row["id"], verification["original_sha"])

@@ -92,6 +92,21 @@ class CheckTests(ActionTestCase):
         self.api.request.side_effect = github.GitHubForbidden("denied")
         self.assertEqual(self.finish()[:2], ("unevaluated", 1))
 
+    def test_advisory_partial_review_with_full_coverage_is_neutral(self):
+        self.report.update(status="partial", workflow_status="partial")
+        self.assertEqual(self.finish(threshold="none")[:2], ("advisory", 0))
+        self.assertEqual(self.api.request.call_args.args[2]["conclusion"], "neutral")
+        self.assertEqual(self.finish()[:2], ("unevaluated", 1))  # A blocking policy still needs a complete review.
+        for change in ({"errors": [{"path": "app.py", "message": "x"}]}, {"stage_errors": [{"stage": "x"}]},
+                       {"affected_callers": {"status": "partial"}},
+                       {"coverage": {"selected": ["app.py", "b.py"], "completed": ["app.py"]}}):
+            with self.subTest(change=change):
+                self.report.update(change)
+                self.assertEqual(self.finish(threshold="none")[:2], ("unevaluated", 0))
+                self.assertEqual(self.api.request.call_args.args[2]["conclusion"], "failure")
+                self.report.update(errors=[], stage_errors=[], affected_callers={},
+                                   coverage={"selected": ["app.py"], "completed": ["app.py"]})
+
     def test_superseded_check_only_finishes_on_its_original_id(self):
         self.api.is_current.return_value = False
         self.assertEqual(self.finish()[:2], ("unevaluated", 0))
@@ -140,3 +155,15 @@ class CheckTests(ActionTestCase):
             self.assertEqual(run_mortis.finish_action(), 2)
         self.assertIn("policy-result=unevaluated", self.outputs.read_text())
         self.assertEqual(self.api.request.call_args.args[2]["conclusion"], "failure")
+
+    def test_composite_finalizer_passes_an_advisory_partial_review_with_full_coverage(self):
+        self.report.update(status="partial", workflow_status="partial")
+        self.path.write_text(json.dumps(self.report))
+        env = {"MORTIS_EXIT_CODE": "2", "MORTIS_FAIL_ON_SEVERITY": "none", "MORTIS_PR_NUMBER": "42",
+               "MORTIS_PR_BASE": self.base, "MORTIS_PR_HEAD": self.head, "MORTIS_CHECK_ID": "4",
+               "MORTIS_RUN_STATUS": "partial", "MORTIS_REPORT_JSON": str(self.path)}
+        with patch.dict(os.environ, env), patch.object(github, "GitHubAPI", return_value=self.api), patch("builtins.print"):
+            self.assertEqual(run_mortis.finish_action(), 0)
+            self.report["coverage"]["selected"].append("b.py")
+            self.path.write_text(json.dumps(self.report))
+            self.assertEqual(run_mortis.finish_action(), 2)

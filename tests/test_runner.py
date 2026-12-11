@@ -8,9 +8,15 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import run_mortis as runner
-from mortis_action import baseline, events, github, repository, review
+from mortis_action import baseline, events, github, markdown, repository, review
 from mortis_action import trivy as scanner
-from tests.helpers import ActionTestCase, comment_event, pr_event, review_report
+from tests.helpers import (
+    ActionTestCase,
+    FinishedPopen,
+    comment_event,
+    pr_event,
+    review_report,
+)
 
 
 class RunnerTests(ActionTestCase):
@@ -94,6 +100,7 @@ class RunnerTests(ActionTestCase):
             patch.object(github.GitHubAPI, "pages", side_effect=lambda path: [{"user": None, "body": ""}, *comments]),
             patch.object(repository, "fetch_pull_request", return_value=(["review", "--base", base, "--head", head], base)),
             patch.object(subprocess, "run", side_effect=process),
+            patch.object(subprocess, "Popen", FinishedPopen),
             patch("builtins.print"),
         ):
             runner.main()
@@ -107,7 +114,7 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(connect[connect.index("--model") + 1], "configured-model")
         self.assertEqual(sum("--format" in call for call in engine_calls), 1)
 
-    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None):
+    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None, dismissed_id=None, report_fields=None, popen=FinishedPopen):
         calls = []
         report = (
             review_report()
@@ -124,6 +131,10 @@ class RunnerTests(ActionTestCase):
                              "Fix verification remains uncertain for a private finding title."],
             }
         )
+
+        if dismissed_id:
+            report["findings"][0]["id"] = dismissed_id
+        report.update(report_fields or {})
 
         def process(argv, **kwargs):
             calls.append(argv)
@@ -157,15 +168,57 @@ class RunnerTests(ActionTestCase):
 
         with (
             patch.object(subprocess, "run", side_effect=process),
+            patch.object(subprocess, "Popen", popen),
             patch.object(scanner, "install_trivy") as trivy,
             patch.object(review, "publish", return_value=review.Delivery()),
             patch.object(github.GitHubAPI, "finding_threads", return_value=threads) as list_threads,
+            patch.object(github.GitHubAPI, "dismissed_findings", return_value={dismissed_id} if dismissed_id else set()),
             patch.object(repository, "resolve", return_value="a" * 40),
         ):
             result = runner.run_engine([command], ".", "base", pr, self.reports, self.directory, manual=manual)
             if threads:
                 list_threads.assert_called_once()
         return result, calls, trivy
+
+    def test_review_report_omits_findings_a_maintainer_dismissed(self):
+        pr = pr_event("a" * 40, "b" * 40)["pull_request"]
+        settings = {"automatic": True, "include_bot_prs": False, "model": ""}
+        dismissed = "finding-" + "1" * 32
+        result, _, _ = self.run_mock("review", settings, pr, dismissed_id=dismissed)
+        self.assertIn("1 finding(s) are not listed because a maintainer resolved the thread.", result[2])
+        # The final step counts open findings for the merge policy from this file.
+        saved = json.loads((self.reports / "report.json").read_text())
+        self.assertEqual([finding["content"] for finding in saved["findings"]], ["Summary-only defect"])
+        self.assertEqual(saved["dismissed_findings"], [dismissed])
+
+    def test_review_stops_when_the_pr_head_changes(self):
+        pr = pr_event("a" * 40, "b" * 40)["pull_request"]
+        settings = {"automatic": True, "include_bot_prs": False, "model": ""}
+        engine = Mock(args=["mortis"], returncode=-15)
+        engine.communicate.side_effect = [subprocess.TimeoutExpired("mortis", 60)] * 2 + [("", "")]
+        with patch.object(github.GitHubAPI, "is_current", side_effect=[OSError("network"), False]) as is_current:
+            result, _, _ = self.run_mock("review", settings, pr, popen=Mock(return_value=engine))
+        self.assertEqual(result[:2], (0, "skipped"))
+        self.assertEqual(is_current.call_args.args[0], {"base_sha": "a" * 40, "head_sha": "b" * 40})
+        engine.terminate.assert_called_once()  # A failed PR read kept the review running until the head changed.
+        self.assertIn("superseded=true", self.outputs.read_text())
+        self.assertFalse((self.reports / "report.json").exists())
+
+    def test_partial_review_explains_uncertain_verdicts(self):
+        pr = pr_event("a" * 40, "b" * 40)["pull_request"]
+        settings = {"automatic": True, "include_bot_prs": False, "model": ""}
+        fields = {
+            "candidates": [{"result": {"verdict": "uncertain"}}, {"result": {"verdict": "confirmed"}}, {}],
+            "verification": {"status": "partial", "verifications": [
+                {"status": "completed", "verdict": "fixed"}, {"status": "completed", "verdict": "uncertain"},
+                {"status": "failed"}]},
+            "affected_callers": {"status": "partial"},
+        }
+        result, _, _ = self.run_mock("review", settings, pr, report_fields=fields)
+        self.assertEqual(result[:2], (2, "partial"))
+        for note in ("1 finding assessment(s) were uncertain.", "2 fix verification(s) were uncertain or incomplete.",
+                     "Affected caller review was partial."):
+            self.assertIn(markdown.safe_text(note, 200), result[2])
 
     def test_review_supplies_previous_findings_to_the_engine(self):
         previous = {"id": "finding-" + "1" * 32, "source_sha": "a" * 40,

@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Engine requires. Keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
+Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Engine requires. Keep your `MORTIS_STATE_KEY`. Add `contents: write` to the review job if you use `auto_resolve`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
 
+- `auto_resolve` needs `contents: write` on the review job. GitHub denies thread resolution for a token with `contents: read`. The bundled workflow now grants it, and also `checks: write` and `issues: read`. It turns on `publish-check`. `fail-on-severity` and `check-linked-issues` stay off.
+- A finding is dismissed when a user with write access resolves its Mortis thread. It leaves the summary and the `fail-on-severity` count. A thread resolved by another user, such as an external PR author, does not dismiss the finding. Unresolve the thread to list it again.
+- A partial review that reviewed every selected file, with no failed file or stage, now resolves verified fixes. Before, one uncertain verdict stopped all thread resolution.
+- With `fail-on-severity: none`, that kind of partial review passes with a warning and a neutral check. Before, uncertain verdicts failed the job.
+- The summary of a partial review states the uncertain assessments and fix verifications.
+- A PR review stops within about a minute when the PR head changes. Before, it ran to the end and then discarded its result, and the review of the new head waited in the queue.
 - New optional `provider-options` input. It passes a JSON object of Engine provider options to the connection, for example `'{"prompt_caching":false}'` or `'{"timeout_sec":600}'`.
 
 ### Engine 0.1.18

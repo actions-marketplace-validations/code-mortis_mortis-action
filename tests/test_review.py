@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
-from mortis_action import github, linked_issues, markdown, review
+from mortis_action import checks, github, linked_issues, markdown, review
 from tests.helpers import review_report
 
 
@@ -273,6 +273,48 @@ class PublicationTests(unittest.TestCase):
             })
             self.assertEqual(graphql.call_args.args[1]["after"], "cursor")
 
+    def test_only_a_resolver_with_write_access_dismisses_a_finding(self):
+        bot = {"login": "github-actions", "__typename": "Bot"}
+
+        def thread(number, resolver, *, resolved=True):
+            finding = {**self.report["findings"][0], "id": "finding-" + str(number) * 32}
+            body = "<!-- mortis-action:finding:existing -->\n" + github.finding_metadata(finding, "a" * 40) + "Finding"
+            return {"id": f"thread-{number}", "isResolved": resolved, "resolvedBy": resolver and {"login": resolver},
+                    "comments": {"nodes": [{"body": body, "author": bot, "editor": None}]}}
+
+        with patch.dict(os.environ, {"GITHUB_API_URL": "https://api.github.com"}):
+            api = github.GitHubAPI("owner/repo", 42)
+        def page(nodes, cursor=None):
+            return {"repository": {"pullRequest": {"reviewThreads": {
+                "nodes": nodes, "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}
+
+        responses = [page([thread(1, "maintainer"), thread(3, "author"), thread(4, "github-actions[bot]")], "cursor"),
+                 page([thread(2, "maintainer"), thread(5, None), thread(6, "maintainer", resolved=False),
+                       thread(7, "github-actions")])]
+        with (patch.object(api, "graphql", side_effect=responses),
+              patch.object(api, "can_review", side_effect=lambda login: login == "maintainer") as can_review):
+            self.assertEqual(api.dismissed_findings(), {"finding-" + "1" * 32, "finding-" + "2" * 32})
+        self.assertEqual(sorted(call.args[0] for call in can_review.call_args_list), ["author", "maintainer"])
+
+    def test_a_dismissed_finding_leaves_the_summary_and_the_policy_count(self):
+        current, earlier, kept = ("finding-" + digit * 32 for digit in "123")
+        self.report["findings"][0]["id"] = current
+        self.report["history"] = [
+            {"id": identity, "status": "open", "sha": "c" * 40,
+             "snapshot": {**self.report["findings"][0], "id": identity, "severity": "critical"}}
+            for identity in (earlier, kept)
+        ]
+        self.api.dismissed_findings.return_value = {current, earlier, "finding-" + "9" * 32}
+        self.assertEqual(review.dismiss_resolved(self.api, self.report), 2)
+        self.assertEqual(self.report["dismissed_findings"], [current, earlier])
+        self.assertEqual([finding["content"] for finding in self.report["findings"]], ["Summary-only defect"])
+        self.assertEqual([finding["id"] for finding in markdown.earlier_open_findings(self.report)], [kept])
+        self.assertEqual(checks.report_counts(self.report), {"critical": 1, "high": 0, "medium": 0, "low": 1})
+
+        self.api.dismissed_findings.reset_mock()
+        self.assertEqual(review.dismiss_resolved(self.api, review_report()), 0)
+        self.api.dismissed_findings.assert_not_called()  # Nothing in this report can match a thread.
+
     def test_resolves_only_the_verified_thread_and_keeps_existing_open_findings_inline(self):
         origin = "c" * 40
         fixed = "finding-" + "1" * 32
@@ -299,11 +341,17 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.inline, [])
         self.api.resolve_thread.reset_mock()
         self.report.update(status="skipped", workflow_status="partial", findings=[],
-                           coverage={"selected": [], "waived": []})
-        self.assertTrue(review.publish(self.api, self.report, "Incomplete verification", threads=threads, auto_resolve=True))
+                           coverage={"selected": [], "waived": []}, stage_errors=[{"stage": "verification", "error": "x"}])
+        self.assertTrue(review.publish(self.api, self.report, "Failed verification", threads=threads, auto_resolve=True))
         self.api.resolve_thread.assert_not_called()
-        self.report["workflow_status"] = "completed"
+        self.report.update(workflow_status="completed", stage_errors=[])
         self.assertTrue(review.publish(self.api, self.report, "Verified without a diff", threads=threads, auto_resolve=True))
+        self.api.resolve_thread.assert_called_once_with("fixed-thread")
+        self.api.resolve_thread.reset_mock()
+        # Every file was reviewed, and only another finding's verdict was uncertain.
+        self.report.update(status="partial", workflow_status="partial",
+                           coverage={"selected": ["app.py"], "completed": ["app.py"]})
+        self.assertTrue(review.publish(self.api, self.report, "Uncertain elsewhere", threads=threads, auto_resolve=True))
         self.api.resolve_thread.assert_called_once_with("fixed-thread")
 
     def test_suggestion_replaces_the_exact_multiline_range(self):

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import run_mortis
 from mortis_action import github, repository
-from tests.helpers import ActionTestCase, comment_event, pr_event
+from tests.helpers import ActionTestCase, FinishedPopen, comment_event, pr_event
 
 
 class ReviewWorkflowTests(ActionTestCase):
@@ -36,6 +36,7 @@ class ReviewWorkflowTests(ActionTestCase):
         self.enterContext(patch.object(github.GitHubAPI, "request", side_effect=self.github_request))
         self.enterContext(patch.object(github.GitHubAPI, "graphql", side_effect=self.graphql))
         self.enterContext(patch.object(subprocess, "run", side_effect=self.engine))
+        self.enterContext(patch.object(subprocess, "Popen", FinishedPopen))
         self.enterContext(patch("builtins.print"))
 
     def github_request(self, method, path, data=None, **kwargs):
@@ -234,6 +235,7 @@ class ReviewWorkflowTests(ActionTestCase):
         with (
             patch.dict(os.environ, {"MORTIS_CHECK_LINKED_ISSUES": "true"}),
             patch.object(subprocess, "run", side_effect=review_with_overflow),
+            patch.object(subprocess, "Popen", FinishedPopen),
             patch.object(github.GitHubAPI, "request", side_effect=move_pr_after_publish),
         ):
             summary = self.trigger("opened")

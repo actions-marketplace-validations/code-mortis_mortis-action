@@ -28,6 +28,8 @@ from mortis_action import (
 )
 from mortis_action.markdown import redact_credentials
 
+HEAD_CHECK_SECONDS = 60
+
 
 def append(path, message):
     with Path(os.environ[path]).open("a", encoding="utf-8") as stream:
@@ -84,6 +86,9 @@ def finish_action():
             cancelled=os.environ.get("MORTIS_CANCELLED") == "true", warn=lambda note: annotation("warning", note),
         )
         output("policy-result", policy)
+        if code == 2 and policy == "advisory":
+            # The check is neutral: the review covered every file, and only some verdicts were uncertain.
+            code = 0
         if checks.threshold() != "none":
             append("GITHUB_STEP_SUMMARY", f"### Mortis merge policy · {policy}\n\n{summary}")
         return code or failure
@@ -149,6 +154,29 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         return subprocess.run(
             [bin_dir / "mortis", *arguments], check=False, cwd=directory, env=environment, text=True, capture_output=True
         )
+
+    def review_current_head(*arguments):
+        """Run a PR review, or return None when the PR head changes, since Mortis never publishes a stale result."""
+        process = subprocess.Popen([bin_dir / "mortis", *arguments], cwd=directory, env=environment, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        revisions = {"base_sha": pr["base"]["sha"], "head_sha": pr["head"]["sha"]}
+        while True:
+            try:
+                stdout, stderr = process.communicate(timeout=HEAD_CHECK_SECONDS)
+                return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+            except subprocess.TimeoutExpired:
+                try:
+                    if api.is_current(revisions):
+                        continue
+                except (ValueError, OSError, http.client.HTTPException):
+                    continue  # An unreadable PR state keeps the review running.
+            process.terminate()
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+            return None
 
     config = mortis("config", "show", "--repo", repo, "--base", revision)
     if config.returncode:
@@ -266,9 +294,12 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
             resolution_note = "\n\nNo saved review history was loaded to recheck earlier findings."
     report_json = reports / "report.json"
     report_markdown = reports / "report.md"
-    result = mortis(
-        *args, *prior_args, "--repo", repo, "--connection", "ci", "--output", report_json, "--output", report_markdown
-    )
+    review_args = (*args, *prior_args, "--repo", repo, "--connection", "ci",
+                   "--output", report_json, "--output", report_markdown)
+    result = review_current_head(*review_args) if api else mortis(*review_args)
+    if result is None:
+        output("superseded", "true")
+        return 0, "skipped", "Mortis stopped the review because the PR changed, closed or became a draft during the run."
     for name, path in (("report-json", report_json), ("report-markdown", report_markdown)):
         if path.is_file():
             output(name, path)
@@ -278,8 +309,21 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
     output("run-id", report["run_id"])
     status = "partial" if result.returncode == 2 else "failed" if result.returncode else report["status"]
     url = checks.run_url()
+    dismissal_note = ""
+    if api:
+        if any(report.get(f"{side}_sha") != pr[side]["sha"] for side in ("base", "head")):
+            raise ValueError("The review report does not match the requested PR revisions.")
+        try:
+            dismissed = review.dismiss_resolved(api, report)
+        except review.API_ERRORS:
+            dismissed = 0
+            dismissal_note = "\n\nMortis could not read the resolved threads. Dismissed findings are listed as open."
+        if dismissed:
+            # The final step reads this file to count open findings for the merge policy.
+            report_json.write_text(json.dumps(report), encoding="utf-8")
+            dismissal_note = f"\n\n{dismissed} finding(s) are not listed because a maintainer resolved the thread."
     heading = markdown.summary(report, status, url, full_review=manual and "--no-incremental" in args)
-    heading += resolution_note + state_note
+    heading += resolution_note + state_note + dismissal_note
     delivery = review.Delivery()
     exit_code = result.returncode
     if command == "scan" and os.environ.get("MORTIS_RETAIN_SCAN_FINDINGS", "").lower() == "true":
@@ -287,8 +331,6 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         index.write_text(markdown.scan_index(report), encoding="utf-8")
         output("finding-index", index)
     if api:
-        if any(report.get(f"{side}_sha") != pr[side]["sha"] for side in ("base", "head")):
-            raise ValueError("The review report does not match the requested PR revisions.")
         issue_section = None
         if (os.environ.get("MORTIS_CHECK_LINKED_ISSUES", "").lower() == "true" and status != "failed"
                 and linked_issues.references(api, pr.get("body"))):
@@ -341,7 +383,15 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         if incomplete:
             heading += "\n\nIncomplete scan stages: " + ", ".join(incomplete) + "."
     elif status in {"failed", "partial"}:
+        # The Engine also marks a review partial for uncertain verdicts, which have no error row.
+        uncertain = sum((row.get("result") or {}).get("verdict") == "uncertain" for row in report.get("candidates", []))
+        unverified = sum(row.get("status") != "completed" or row.get("verdict") == "uncertain"
+                         for row in (report.get("verification") or {}).get("verifications", []))
+        affected = (report.get("affected_callers") or {}).get("status")
         diagnostics = [
+            *([f"{uncertain} finding assessment(s) were uncertain."] if uncertain else []),
+            *([f"{unverified} fix verification(s) were uncertain or incomplete."] if unverified else []),
+            *([f"Affected caller review was {affected}."] if affected in {"partial", "failed"} else []),
             *report.get("problems", []),
             *(f"{row['path']}: {row['message']}" for row in report.get("errors", [])),
             *(f"{row['stage']}: {row['error']}" for row in report.get("stage_errors", [])),

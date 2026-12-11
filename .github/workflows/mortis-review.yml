@@ -42,6 +42,7 @@ jobs:
           base-url: https://opencode.ai/zen/go/v1
           model: ${{ vars.MORTIS_MODEL }}
           review-forks: ${{ vars.MORTIS_REVIEW_FORKS }}
+          publish-check: "true"
           # auto-describe: "true"
           # Check up to six requirements with the configured provider.
           # check-linked-issues: "true"

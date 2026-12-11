@@ -140,6 +140,14 @@ class GitHubAPI:
         return archive
 
     def finding_threads(self):
+        return self._threads()[0]
+
+    def dismissed_findings(self):
+        """Return the IDs of findings whose thread a user with write access resolved."""
+        # Any PR author can resolve threads on their own PR, so the resolver needs write access.
+        return {identity for login, ids in self._threads()[1].items() if self.can_review(login) for identity in ids}
+
+    def _threads(self):
         query = """
             query($owner: String!, $name: String!, $number: Int!, $after: String) {
               repository(owner: $owner, name: $name) {
@@ -148,6 +156,7 @@ class GitHubAPI:
                     nodes {
                       id
                       isResolved
+                      resolvedBy { login }
                       isOutdated
                       path
                       line
@@ -165,7 +174,7 @@ class GitHubAPI:
             }
         """
         variables = {"owner": self.owner, "name": self.name, "number": self.number, "after": None}
-        threads = {}
+        threads, resolved = {}, {}
         while True:
             data = self.graphql(query, variables)
             if not (pr := (data.get("repository") or {}).get("pullRequest")):
@@ -181,8 +190,13 @@ class GitHubAPI:
                             and type(first) is int and type(line) is int and 1 <= first <= line):
                         finding["github_anchor"] = (thread["path"], first, line)
                     threads[thread["id"]] = finding
+                elif thread["isResolved"] and comments and (finding := tracked_finding(comments[0])):
+                    login = (thread.get("resolvedBy") or {}).get("login")
+                    # Mortis resolves verified fixes itself. Those are not dismissals.
+                    if isinstance(login, str) and not login.endswith("[bot]") and login != "github-actions":
+                        resolved.setdefault(login, set()).add(finding["id"])
             if not page["pageInfo"]["hasNextPage"]:
-                return threads
+                return threads, resolved
             variables = {**variables, "after": page["pageInfo"]["endCursor"]}
 
     def resolve_thread(self, thread_id):
