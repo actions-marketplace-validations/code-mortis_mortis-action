@@ -278,8 +278,17 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
     output("run-id", report["run_id"])
     status = "partial" if result.returncode == 2 else "failed" if result.returncode else report["status"]
     url = checks.run_url()
+    dismissal_note = ""
+    if api:
+        try:
+            if dismissed := review.dismiss_resolved(api, report):
+                # The final step reads this file to count open findings for the merge policy.
+                report_json.write_text(json.dumps(report), encoding="utf-8")
+                dismissal_note = f"\n\n{dismissed} finding(s) are not listed because a maintainer resolved the thread."
+        except review.API_ERRORS:
+            dismissal_note = "\n\nMortis could not read the resolved threads. Dismissed findings are listed as open."
     heading = markdown.summary(report, status, url, full_review=manual and "--no-incremental" in args)
-    heading += resolution_note + state_note
+    heading += resolution_note + state_note + dismissal_note
     delivery = review.Delivery()
     exit_code = result.returncode
     if command == "scan" and os.environ.get("MORTIS_RETAIN_SCAN_FINDINGS", "").lower() == "true":

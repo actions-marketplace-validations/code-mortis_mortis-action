@@ -107,7 +107,7 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(connect[connect.index("--model") + 1], "configured-model")
         self.assertEqual(sum("--format" in call for call in engine_calls), 1)
 
-    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None):
+    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None, dismissed=None):
         calls = []
         report = (
             review_report()
@@ -124,6 +124,9 @@ class RunnerTests(ActionTestCase):
                              "Fix verification remains uncertain for a private finding title."],
             }
         )
+
+        if dismissed:
+            report["findings"][0]["id"] = dismissed
 
         def process(argv, **kwargs):
             calls.append(argv)
@@ -160,12 +163,22 @@ class RunnerTests(ActionTestCase):
             patch.object(scanner, "install_trivy") as trivy,
             patch.object(review, "publish", return_value=review.Delivery()),
             patch.object(github.GitHubAPI, "finding_threads", return_value=threads) as list_threads,
+            patch.object(github.GitHubAPI, "dismissed_findings", return_value={dismissed}),
             patch.object(repository, "resolve", return_value="a" * 40),
         ):
             result = runner.run_engine([command], ".", "base", pr, self.reports, self.directory, manual=manual)
             if threads:
                 list_threads.assert_called_once()
         return result, calls, trivy
+
+    def test_review_report_omits_findings_a_maintainer_dismissed(self):
+        pr = pr_event("a" * 40, "b" * 40)["pull_request"]
+        settings = {"automatic": True, "include_bot_prs": False, "model": ""}
+        result, _, _ = self.run_mock("review", settings, pr, dismissed="finding-" + "1" * 32)
+        self.assertIn("1 finding(s) are not listed because a maintainer resolved the thread.", result[2])
+        # The final step counts open findings for the merge policy from this file.
+        saved = json.loads((self.reports / "report.json").read_text())
+        self.assertEqual([finding["content"] for finding in saved["findings"]], ["Summary-only defect"])
 
     def test_review_supplies_previous_findings_to_the_engine(self):
         previous = {"id": "finding-" + "1" * 32, "source_sha": "a" * 40,
