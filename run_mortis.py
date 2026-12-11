@@ -28,6 +28,8 @@ from mortis_action import (
 )
 from mortis_action.markdown import redact_credentials
 
+HEAD_CHECK_SECONDS = 60
+
 
 def append(path, message):
     with Path(os.environ[path]).open("a", encoding="utf-8") as stream:
@@ -153,6 +155,29 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
             [bin_dir / "mortis", *arguments], check=False, cwd=directory, env=environment, text=True, capture_output=True
         )
 
+    def review_current_head(*arguments):
+        """Run a PR review, or return None when the PR head changes, since Mortis never publishes a stale result."""
+        process = subprocess.Popen([bin_dir / "mortis", *arguments], cwd=directory, env=environment, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        revisions = {"base_sha": pr["base"]["sha"], "head_sha": pr["head"]["sha"]}
+        while True:
+            try:
+                stdout, stderr = process.communicate(timeout=HEAD_CHECK_SECONDS)
+                return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+            except subprocess.TimeoutExpired:
+                try:
+                    if api.is_current(revisions):
+                        continue
+                except (ValueError, OSError, http.client.HTTPException):
+                    continue  # An unreadable PR state keeps the review running.
+            process.terminate()
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+            return None
+
     config = mortis("config", "show", "--repo", repo, "--base", revision)
     if config.returncode:
         raise ValueError("Invalid repository configuration. " + config.stderr.strip())
@@ -269,9 +294,12 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
             resolution_note = "\n\nNo saved review history was loaded to recheck earlier findings."
     report_json = reports / "report.json"
     report_markdown = reports / "report.md"
-    result = mortis(
-        *args, *prior_args, "--repo", repo, "--connection", "ci", "--output", report_json, "--output", report_markdown
-    )
+    review_args = (*args, *prior_args, "--repo", repo, "--connection", "ci",
+                   "--output", report_json, "--output", report_markdown)
+    result = review_current_head(*review_args) if api else mortis(*review_args)
+    if result is None:
+        output("superseded", "true")
+        return 0, "skipped", "The PR head changed during the review. The review of the new head replaces it."
     for name, path in (("report-json", report_json), ("report-markdown", report_markdown)):
         if path.is_file():
             output(name, path)

@@ -10,7 +10,13 @@ from unittest.mock import Mock, patch
 import run_mortis as runner
 from mortis_action import baseline, events, github, markdown, repository, review
 from mortis_action import trivy as scanner
-from tests.helpers import ActionTestCase, comment_event, pr_event, review_report
+from tests.helpers import (
+    ActionTestCase,
+    FinishedPopen,
+    comment_event,
+    pr_event,
+    review_report,
+)
 
 
 class RunnerTests(ActionTestCase):
@@ -94,6 +100,7 @@ class RunnerTests(ActionTestCase):
             patch.object(github.GitHubAPI, "pages", side_effect=lambda path: [{"user": None, "body": ""}, *comments]),
             patch.object(repository, "fetch_pull_request", return_value=(["review", "--base", base, "--head", head], base)),
             patch.object(subprocess, "run", side_effect=process),
+            patch.object(subprocess, "Popen", FinishedPopen),
             patch("builtins.print"),
         ):
             runner.main()
@@ -107,7 +114,7 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(connect[connect.index("--model") + 1], "configured-model")
         self.assertEqual(sum("--format" in call for call in engine_calls), 1)
 
-    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None, dismissed_id=None, report_fields=None):
+    def run_mock(self, command, settings, pr=None, *, invalid=False, manual=False, threads=None, dismissed_id=None, report_fields=None, popen=FinishedPopen):
         calls = []
         report = (
             review_report()
@@ -161,6 +168,7 @@ class RunnerTests(ActionTestCase):
 
         with (
             patch.object(subprocess, "run", side_effect=process),
+            patch.object(subprocess, "Popen", popen),
             patch.object(scanner, "install_trivy") as trivy,
             patch.object(review, "publish", return_value=review.Delivery()),
             patch.object(github.GitHubAPI, "finding_threads", return_value=threads) as list_threads,
@@ -182,6 +190,19 @@ class RunnerTests(ActionTestCase):
         saved = json.loads((self.reports / "report.json").read_text())
         self.assertEqual([finding["content"] for finding in saved["findings"]], ["Summary-only defect"])
         self.assertEqual(saved["dismissed_findings"], [dismissed])
+
+    def test_review_stops_when_the_pr_head_changes(self):
+        pr = pr_event("a" * 40, "b" * 40)["pull_request"]
+        settings = {"automatic": True, "include_bot_prs": False, "model": ""}
+        engine = Mock(args=["mortis"], returncode=-15)
+        engine.communicate.side_effect = [subprocess.TimeoutExpired("mortis", 60)] * 2 + [("", "")]
+        with patch.object(github.GitHubAPI, "is_current", side_effect=[OSError("network"), False]) as is_current:
+            result, _, _ = self.run_mock("review", settings, pr, popen=Mock(return_value=engine))
+        self.assertEqual(result[:2], (0, "skipped"))
+        self.assertEqual(is_current.call_args.args[0], {"base_sha": "a" * 40, "head_sha": "b" * 40})
+        engine.terminate.assert_called_once()  # A failed PR read kept the review running until the head changed.
+        self.assertIn("superseded=true", self.outputs.read_text())
+        self.assertFalse((self.reports / "report.json").exists())
 
     def test_partial_review_explains_uncertain_verdicts(self):
         pr = pr_event("a" * 40, "b" * 40)["pull_request"]

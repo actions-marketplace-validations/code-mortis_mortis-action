@@ -1,6 +1,7 @@
 """Synthetic GitHub payloads, Mortis reports and runner environment."""
 
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -56,6 +57,19 @@ def review_report():
             },
         ],
     }
+
+
+class FinishedPopen:
+    """Run a command through the patched subprocess.run, as a Popen that is done at once."""
+
+    def __init__(self, argv, **kwargs):
+        kwargs.pop("stdout", None)
+        kwargs.pop("stderr", None)
+        self.result = subprocess.run(argv, check=False, capture_output=True, **kwargs)
+        self.args, self.returncode = argv, self.result.returncode
+
+    def communicate(self, timeout=None):
+        return self.result.stdout, self.result.stderr
 
 
 class ActionTestCase(unittest.TestCase):

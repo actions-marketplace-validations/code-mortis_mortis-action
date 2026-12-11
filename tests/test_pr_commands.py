@@ -10,7 +10,13 @@ import yaml
 
 import run_mortis
 from mortis_action import commands, events, github, markdown, repository
-from tests.helpers import ActionTestCase, comment_event, pr_event, review_report
+from tests.helpers import (
+    ActionTestCase,
+    FinishedPopen,
+    comment_event,
+    pr_event,
+    review_report,
+)
 
 
 class PullRequestTests(ActionTestCase):
@@ -76,6 +82,7 @@ class PullRequestTests(ActionTestCase):
             patch.object(github.GitHubAPI, "pages", side_effect=lambda path: comments),
             patch.object(repository, "fetch_pull_request", return_value=(["review", "--base", base, "--head", head], base)),
             patch.object(subprocess, "run", side_effect=process),
+            patch.object(subprocess, "Popen", FinishedPopen),
             patch("builtins.print"),
         ):
             run_mortis.main()
