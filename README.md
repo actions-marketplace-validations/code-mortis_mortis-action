@@ -47,7 +47,7 @@ When an Engine-supported replacement matches the complete line range in the curr
 
 Set `auto_resolve = true` under `[review]` in the target branch's `mortis.toml` to verify findings carried by incremental review history. Mortis resolves a matching GitHub thread only after the Engine verifies the fix against the current PR head. Resolving threads from GitHub comments alone requires an Engine release with `review --prior-findings`. Grant `contents: write` to the review job. GitHub denies thread resolution for a token with `contents: read`, and verified fixes then stay in the report.
 
-When a user with write access resolves a Mortis thread, Mortis treats the finding as dismissed. The finding leaves the summary and the `fail-on-severity` count, and the summary states how many findings are not listed. A thread resolved by another user, such as an external PR author, does not dismiss the finding. Unresolve the thread to list the finding again on the next review.
+When a user with write access resolves a Mortis thread, Mortis treats the finding as dismissed. The finding leaves the summary and the `fail-on-severity` count, and the summary states how many findings are not listed. A thread resolved by another user, such as an external PR author, does not dismiss the finding. Unresolve the thread to list the finding again on the next review. The Engine Markdown report in `report-markdown` still lists dismissed findings.
 
 ### Inline delivery and merge checks
 

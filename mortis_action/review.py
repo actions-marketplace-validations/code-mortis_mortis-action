@@ -319,7 +319,7 @@ def prepare_inline(report, finding, lines, markers, threads, repo, workflow_pyth
 
 
 def dismiss_resolved(api, report):
-    """Remove open findings whose thread a maintainer resolved. Return how many were removed."""
+    """Remove open findings whose thread a user with write access resolved. Return how many were removed."""
     rows = [row for row in report.get("history", []) if row["status"] == "open"]
     open_ids = {finding.get("id") for finding in report["findings"]} | {row["id"] for row in rows}
     open_ids.discard(None)
