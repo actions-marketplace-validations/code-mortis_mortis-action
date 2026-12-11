@@ -6,10 +6,10 @@ import shutil
 import subprocess
 import tarfile
 
-TRIVY_VERSION = "0.76.2"
+TRIVY_VERSION = "0.77.0"
 TRIVY_ASSETS = {
-    "X64": ("64bit", "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"),
-    "ARM64": ("ARM64", "ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3"),
+    "X64": ("64bit", "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"),
+    "ARM64": ("ARM64", "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595"),
 }
 
 

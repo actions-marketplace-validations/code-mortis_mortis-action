@@ -121,7 +121,7 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
     )
     subprocess.run([sys.executable, "-I", "-m", "venv", directory / "venv"], check=True, env=environment)
     bin_dir = directory / "venv/bin"
-    packages = ["mortis-engine==0.1.17"]
+    packages = ["mortis-engine==0.1.18"]
     state_secret = os.environ.get("MORTIS_STATE_KEY", "")
     if pr and command == "review":
         packages.append("PyYAML==6.0.3")
@@ -193,7 +193,8 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         "MORTIS_API_KEY",
         "--non-interactive",
     ]
-    for name, flag in (("MORTIS_PROTOCOL", "--protocol"), ("MORTIS_BASE_URL", "--base-url")):
+    for name, flag in (("MORTIS_PROTOCOL", "--protocol"), ("MORTIS_BASE_URL", "--base-url"),
+                       ("MORTIS_PROVIDER_OPTIONS", "--options")):
         if override := os.environ.get(name, "").strip():
             connection_args.extend([flag, override])
     connection = mortis(*connection_args)
