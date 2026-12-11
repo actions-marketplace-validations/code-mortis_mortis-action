@@ -352,7 +352,15 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         if incomplete:
             heading += "\n\nIncomplete scan stages: " + ", ".join(incomplete) + "."
     elif status in {"failed", "partial"}:
+        # The Engine also marks a review partial for uncertain verdicts, which have no error row.
+        uncertain = sum((row.get("result") or {}).get("verdict") == "uncertain" for row in report.get("candidates", []))
+        unverified = sum(row.get("status") != "completed" or row.get("verdict") == "uncertain"
+                         for row in (report.get("verification") or {}).get("verifications", []))
+        affected = (report.get("affected_callers") or {}).get("status")
         diagnostics = [
+            *([f"{uncertain} finding assessment(s) were uncertain."] if uncertain else []),
+            *([f"{unverified} fix verification(s) were uncertain or incomplete."] if unverified else []),
+            *([f"Affected caller review was {affected}."] if affected in {"partial", "failed"} else []),
             *report.get("problems", []),
             *(f"{row['path']}: {row['message']}" for row in report.get("errors", [])),
             *(f"{row['stage']}: {row['error']}" for row in report.get("stage_errors", [])),
