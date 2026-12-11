@@ -273,7 +273,9 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(scanner.TRIVY_VERSION, VERSION)
 
     def test_review_uses_fallback_model_without_installing_trivy(self):
-        result, calls, trivy = self.run_mock("review", {"model": ""})
+        blank = dict.fromkeys(("MORTIS_PROTOCOL", "MORTIS_BASE_URL", "MORTIS_PROVIDER_OPTIONS"), " ")
+        with patch.dict(os.environ, blank):
+            result, calls, trivy = self.run_mock("review", {"model": ""})
         self.assertEqual(result[:2], (2, "partial"))
         connect = next(call for call in calls if "connect" in call)
         self.assertEqual(connect[connect.index("--model") + 1], "fallback")
