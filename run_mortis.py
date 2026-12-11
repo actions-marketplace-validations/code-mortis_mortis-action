@@ -299,7 +299,7 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
     result = review_current_head(*review_args) if api else mortis(*review_args)
     if result is None:
         output("superseded", "true")
-        return 0, "skipped", "The PR head changed during the review. The review of the new head replaces it."
+        return 0, "skipped", "Mortis stopped the review because the PR changed, closed or became a draft during the run."
     for name, path in (("report-json", report_json), ("report-markdown", report_markdown)):
         if path.is_file():
             output(name, path)
