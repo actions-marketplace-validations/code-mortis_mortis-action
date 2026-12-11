@@ -84,6 +84,9 @@ def finish_action():
             cancelled=os.environ.get("MORTIS_CANCELLED") == "true", warn=lambda note: annotation("warning", note),
         )
         output("policy-result", policy)
+        if code == 2 and policy == "advisory":
+            # The check is neutral: the review covered every file, and only some verdicts were uncertain.
+            code = 0
         if checks.threshold() != "none":
             append("GITHUB_STEP_SUMMARY", f"### Mortis merge policy · {policy}\n\n{summary}")
         return code or failure

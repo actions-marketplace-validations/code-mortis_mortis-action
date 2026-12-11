@@ -341,11 +341,17 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.inline, [])
         self.api.resolve_thread.reset_mock()
         self.report.update(status="skipped", workflow_status="partial", findings=[],
-                           coverage={"selected": [], "waived": []})
-        self.assertTrue(review.publish(self.api, self.report, "Incomplete verification", threads=threads, auto_resolve=True))
+                           coverage={"selected": [], "waived": []}, stage_errors=[{"stage": "verification", "error": "x"}])
+        self.assertTrue(review.publish(self.api, self.report, "Failed verification", threads=threads, auto_resolve=True))
         self.api.resolve_thread.assert_not_called()
-        self.report["workflow_status"] = "completed"
+        self.report.update(workflow_status="completed", stage_errors=[])
         self.assertTrue(review.publish(self.api, self.report, "Verified without a diff", threads=threads, auto_resolve=True))
+        self.api.resolve_thread.assert_called_once_with("fixed-thread")
+        self.api.resolve_thread.reset_mock()
+        # Every file was reviewed, and only another finding's verdict was uncertain.
+        self.report.update(status="partial", workflow_status="partial",
+                           coverage={"selected": ["app.py"], "completed": ["app.py"]})
+        self.assertTrue(review.publish(self.api, self.report, "Uncertain elsewhere", threads=threads, auto_resolve=True))
         self.api.resolve_thread.assert_called_once_with("fixed-thread")
 
     def test_suggestion_replaces_the_exact_multiline_range(self):

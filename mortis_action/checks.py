@@ -67,6 +67,15 @@ def report_counts(report):
     return counts
 
 
+def fully_covered(report):
+    """True when every selected file was reviewed and no file, stage or affected caller review failed."""
+    coverage = report["coverage"]
+    covered = len(coverage.get("completed", [])) + len(coverage.get("reused", []))
+    return (covered == len(coverage["selected"]) and not coverage.get("waived") and not coverage.get("failed")
+            and not report.get("errors") and not report.get("stage_errors")
+            and (report.get("affected_callers") or {}).get("status") not in {"partial", "failed"})
+
+
 def verdict(report, status, threshold, revisions):
     """Return a Checks conclusion, severity-policy result, and safe check summary."""
     if report is None:
@@ -88,6 +97,9 @@ def verdict(report, status, threshold, revisions):
     empty = (not coverage["selected"] and not report.get("affected_callers") and not report.get("errors")
              and not any(warning.get("type") == "review_limit_reached" for warning in report.get("warnings", [])))
     complete = status == "completed" or (status == "skipped" and (reused or empty))
+    if threshold == "none" and status == "partial" and report.get("status") == "partial" and fully_covered(report):
+        # Only uncertain verdicts made this review partial. An advisory check reports them without failing.
+        return "neutral", "advisory", summary + "\n\nSome verdicts were uncertain. Every selected file was reviewed."
     if (not complete or report.get("status") != status or report.get("workflow_status") != "completed" or coverage.get("waived")
             or covered != len(coverage["selected"])):
         return "failure", "unevaluated", summary + "\n\nReview coverage or publication is incomplete."
