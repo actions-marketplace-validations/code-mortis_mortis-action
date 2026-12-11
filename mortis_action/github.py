@@ -144,7 +144,7 @@ class GitHubAPI:
 
     def dismissed_findings(self):
         """Return the IDs of findings whose thread a user with write access resolved."""
-        # A PR author can resolve threads on their own PR, so only maintainers dismiss a finding.
+        # Any PR author can resolve threads on their own PR, so the resolver needs write access.
         return {identity for login, ids in self._threads()[1].items() if self.can_review(login) for identity in ids}
 
     def _threads(self):
@@ -193,7 +193,7 @@ class GitHubAPI:
                 elif thread["isResolved"] and comments and (finding := tracked_finding(comments[0])):
                     login = (thread.get("resolvedBy") or {}).get("login")
                     # Mortis resolves verified fixes itself. Those are not dismissals.
-                    if isinstance(login, str) and not login.endswith("[bot]"):
+                    if isinstance(login, str) and not login.endswith("[bot]") and login != "github-actions":
                         resolved.setdefault(login, set()).add(finding["id"])
             if not page["pageInfo"]["hasNextPage"]:
                 return threads, resolved

@@ -284,10 +284,14 @@ class PublicationTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"GITHUB_API_URL": "https://api.github.com"}):
             api = github.GitHubAPI("owner/repo", 42)
-        nodes = [thread(1, "maintainer"), thread(2, "maintainer"), thread(3, "author"),
-                 thread(4, "github-actions[bot]"), thread(5, None), thread(6, "maintainer", resolved=False)]
-        page = {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes, "pageInfo": {"hasNextPage": False}}}}}
-        with (patch.object(api, "graphql", return_value=page),
+        def page(nodes, cursor=None):
+            return {"repository": {"pullRequest": {"reviewThreads": {
+                "nodes": nodes, "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}
+
+        pages = [page([thread(1, "maintainer"), thread(3, "author"), thread(4, "github-actions[bot]")], "cursor"),
+                 page([thread(2, "maintainer"), thread(5, None), thread(6, "maintainer", resolved=False),
+                       thread(7, "github-actions")])]
+        with (patch.object(api, "graphql", side_effect=pages),
               patch.object(api, "can_review", side_effect=lambda login: login == "maintainer") as can_review):
             self.assertEqual(api.dismissed_findings(), {"finding-" + "1" * 32, "finding-" + "2" * 32})
         self.assertEqual(sorted(call.args[0] for call in can_review.call_args_list), ["author", "maintainer"])

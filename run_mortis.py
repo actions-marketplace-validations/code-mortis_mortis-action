@@ -280,13 +280,17 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
     url = checks.run_url()
     dismissal_note = ""
     if api:
+        if any(report.get(f"{side}_sha") != pr[side]["sha"] for side in ("base", "head")):
+            raise ValueError("The review report does not match the requested PR revisions.")
         try:
-            if dismissed := review.dismiss_resolved(api, report):
-                # The final step reads this file to count open findings for the merge policy.
-                report_json.write_text(json.dumps(report), encoding="utf-8")
-                dismissal_note = f"\n\n{dismissed} finding(s) are not listed because a maintainer resolved the thread."
+            dismissed = review.dismiss_resolved(api, report)
         except review.API_ERRORS:
+            dismissed = 0
             dismissal_note = "\n\nMortis could not read the resolved threads. Dismissed findings are listed as open."
+        if dismissed:
+            # The final step reads this file to count open findings for the merge policy.
+            report_json.write_text(json.dumps(report), encoding="utf-8")
+            dismissal_note = f"\n\n{dismissed} finding(s) are not listed because a maintainer resolved the thread."
     heading = markdown.summary(report, status, url, full_review=manual and "--no-incremental" in args)
     heading += resolution_note + state_note + dismissal_note
     delivery = review.Delivery()
@@ -296,8 +300,6 @@ def run_engine(args, repo, revision, pr, reports, directory, *, manual=False, re
         index.write_text(markdown.scan_index(report), encoding="utf-8")
         output("finding-index", index)
     if api:
-        if any(report.get(f"{side}_sha") != pr[side]["sha"] for side in ("base", "head")):
-            raise ValueError("The review report does not match the requested PR revisions.")
         issue_section = None
         if (os.environ.get("MORTIS_CHECK_LINKED_ISSUES", "").lower() == "true" and status != "failed"
                 and linked_issues.references(api, pr.get("body"))):

@@ -4,7 +4,7 @@
 
 Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Engine requires. Keep your `MORTIS_STATE_KEY`. Add `contents: write` to the review job if you use `auto_resolve`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
 
-- `auto_resolve` needs `contents: write` on the review job. GitHub denies thread resolution for a token with `contents: read`. The bundled workflow now grants it, and also `checks: write` and `issues: read` for `publish-check`, `fail-on-severity` and `check-linked-issues`, which stay off by default.
+- `auto_resolve` needs `contents: write` on the review job. GitHub denies thread resolution for a token with `contents: read`. The bundled workflow now grants it, and also `checks: write` and `issues: read`. It turns on `publish-check`. `fail-on-severity` and `check-linked-issues` stay off.
 - A finding is dismissed when a user with write access resolves its Mortis thread. It leaves the summary and the `fail-on-severity` count. A thread resolved by another user, such as an external PR author, does not dismiss the finding. Unresolve the thread to list it again.
 - New optional `provider-options` input. It passes a JSON object of Engine provider options to the connection, for example `'{"prompt_caching":false}'` or `'{"timeout_sec":600}'`.
 
