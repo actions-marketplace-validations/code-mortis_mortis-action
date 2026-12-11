@@ -267,6 +267,11 @@ class RunnerTests(ActionTestCase):
         self.assertIn("Scan findings (0)", index.read_text())
         self.assertNotIn("Dependency inventory timed out", index.read_text())
 
+    def test_installed_trivy_matches_the_pinned_engine(self):
+        from mortis_engine.security_scans.scanner import VERSION
+
+        self.assertEqual(scanner.TRIVY_VERSION, VERSION)
+
     def test_review_uses_fallback_model_without_installing_trivy(self):
         result, calls, trivy = self.run_mock("review", {"model": ""})
         self.assertEqual(result[:2], (2, "partial"))
@@ -274,6 +279,7 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(connect[connect.index("--model") + 1], "fallback")
         self.assertNotIn("--protocol", connect)
         self.assertNotIn("--base-url", connect)
+        self.assertNotIn("--options", connect)
         trivy.assert_not_called()
 
     def test_review_passes_connection_overrides_to_engine(self):
@@ -282,6 +288,7 @@ class RunnerTests(ActionTestCase):
             "MORTIS_PROVIDER": "opencode-go",
             "MORTIS_PROTOCOL": "openai-responses",
             "MORTIS_BASE_URL": endpoint,
+            "MORTIS_PROVIDER_OPTIONS": '{"prompt_caching":false}',
         }):
             result, calls, _ = self.run_mock("review", {"model": ""})
         self.assertEqual(result[:2], (2, "partial"))
@@ -289,6 +296,7 @@ class RunnerTests(ActionTestCase):
         self.assertEqual(connect[connect.index("--provider") + 1], "opencode-go")
         self.assertEqual(connect[connect.index("--protocol") + 1], "openai-responses")
         self.assertEqual(connect[connect.index("--base-url") + 1], endpoint)
+        self.assertEqual(connect[connect.index("--options") + 1], '{"prompt_caching":false}')
         self.assertEqual(connect[connect.index("--model") + 1], "fallback")
 
     def test_entrypoint_records_partial_result_before_shell_propagates_exit_code(self):

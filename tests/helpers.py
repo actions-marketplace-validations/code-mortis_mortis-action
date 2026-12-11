@@ -74,6 +74,7 @@ class ActionTestCase(unittest.TestCase):
                     "MORTIS_PROVIDER": "openai",
                     "MORTIS_PROTOCOL": "",
                     "MORTIS_BASE_URL": "",
+                    "MORTIS_PROVIDER_OPTIONS": "",
                     "MORTIS_MODEL": "fallback",
                     "MORTIS_GITHUB_TOKEN": "test-github-token",
                     "GITHUB_SERVER_URL": "https://github.com",

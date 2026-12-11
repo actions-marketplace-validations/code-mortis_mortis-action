@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Engine requires. Keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
+
+- New optional `provider-options` input. It passes a JSON object of Engine provider options to the connection, for example `'{"prompt_caching":false}'` or `'{"timeout_sec":600}'`.
+
+### Engine 0.1.18
+
+- Reviews run a second discovery pass by default on units where the first pass nominated a candidate. It about doubles token use and review time. Set `second_pass = false` in `mortis.toml` to disable it. With `incremental` or `skip_unchanged`, it runs only when you set `second_pass`, or when a manual full review disables both. A second pass that fails makes the review partial, so a severity policy reports `unevaluated`.
+- Anthropic and Amazon Bedrock connections request prompt caching. If your endpoint or model rejects it, set `provider-options: '{"prompt_caching":false}'`.
+- `review_sensitivity = "low_noise"` no longer reports low-severity issues.
+- Scans work again for Go repositories. Trivy's notice about severities from another vendor no longer makes a scan partial. A scan is partial when two paths differ only in letter case or Unicode normalization.
+- Reviews exclude more credential files, such as `.npmrc`, `.netrc`, `id_rsa` and `*.env`. An earlier open finding in one of these files can no longer be verified.
+- A resolved finding that recurs is reported as open again.
+- The provider connection fails if `MORTIS_API_KEY` has fewer than 8 characters.
+
 ## 0.2.10 - 2026-12-09
 
 Mortis Action now installs Mortis Engine 0.1.17. When upgrading from v0.2.9, keep your workflow permissions and `MORTIS_STATE_KEY`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history. Inputs, outputs, permissions and the Trivy 0.76.2 installer are unchanged.

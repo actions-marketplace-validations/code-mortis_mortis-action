@@ -1,6 +1,6 @@
 # Mortis Action
 
-Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons, and security scans. This revision installs [Mortis Engine 0.1.17](https://pypi.org/project/mortis-engine/0.1.17/) on a Linux runner and uses your AI provider connection. Engine analysis sends eligible source and diffs to that provider.
+Run Mortis Engine on GitHub Actions for pull request reviews, branch comparisons, and security scans. This revision installs [Mortis Engine 0.1.18](https://pypi.org/project/mortis-engine/0.1.18/) on a Linux runner and uses your AI provider connection. Engine analysis sends eligible source and diffs to that provider.
 
 ## Review pull requests
 
@@ -74,6 +74,8 @@ With Engine 0.1.8, reviews of deleted or renamed files can find callers through 
 With Engine 0.1.11, reviews and scans include files that earlier releases excluded, such as `src/api.key.ts` and `.github/actions/code-review/action.yml`. Names with a `.pem`, `.key`, `.p12` or `.pfx` part, such as `server.key.bak`, stay excluded. The first incremental review after upgrading checks the full diff.
 
 With Engine 0.1.12, reviews also report likely defects on unchanged lines that the PR makes reachable, such as a changed caller, lock or contract. Assessment confirms a defect when normal operation can trigger it. With `review_sensitivity = "low_noise"` in `mortis.toml`, each confirmed candidate gets a second assessment that tries to refute it, which uses more assessment requests. The review prompt changes, so the first incremental review after upgrading checks the full diff.
+
+With Engine 0.1.18, reviews also exclude credential files such as `.npmrc`, `id_rsa` and `prod.env`. An earlier open finding in one of these files can no longer be verified and stays open. The first incremental review after upgrading checks the full diff.
 
 Set `skip_unchanged = true` to reuse compatible coverage when the head tree is identical, including complete caller coverage. The job summary and PR comment list reviewed and reused files and the reason for reuse. The PR comment keeps its previous change overview when identical content was already reviewed, along with earlier open findings from saved history.
 
@@ -166,9 +168,9 @@ exclusions = "vendor/**"
 timeout_seconds = 600
 ```
 
-To enable the Engine's optional second discovery pass in PR reviews and branch comparisons, set `second_pass = true` under `[review]`. With Engine 0.1.16, `second_pass = "candidates"` limits that pass to units where the first pass nominated a candidate. The second pass uses more tokens. Since Engine 0.1.16, reviews include test files by default. Add their globs to `exclusions` to skip them.
+With Engine 0.1.18, PR reviews and branch comparisons run a second discovery pass by default on units where the first pass nominated a candidate. The pass about doubles token use and review time. Set `second_pass = false` under `[review]` to disable it, or `second_pass = true` to revisit every unit. With `incremental` or `skip_unchanged` enabled, no second pass runs unless you set `second_pass`. A manual full review disables both for that run, so it runs the pass. A second pass that fails makes the review partial. Since Engine 0.1.16, reviews include test files by default. Add their globs to `exclusions` to skip them.
 
-The engine supplies defaults when the file is absent and rejects invalid configuration before contacting the provider. A model in the effective Engine settings takes precedence over the action’s `model` input. The provider preset and API key come from the workflow. Use the optional `protocol` and `base-url` inputs to override the preset’s connection settings.
+The engine supplies defaults when the file is absent and rejects invalid configuration before contacting the provider. A model in the effective Engine settings takes precedence over the action’s `model` input. The provider preset and API key come from the workflow. Use the optional `protocol` and `base-url` inputs to override the preset’s connection settings. The optional `provider-options` input accepts [Engine provider options](https://pypi.org/project/mortis-engine/0.1.18/#connect-with-environment-variables) as a JSON object. For example, `'{"prompt_caching":false}'` supports an Anthropic-compatible endpoint or Bedrock model that rejects prompt caching. Do not put secrets in it. `MORTIS_API_KEY` must have at least 8 characters.
 
 The Actions summary shows status and coverage. The action exposes `status` (`completed`, `partial`, `failed`, or `skipped`), `run-id`, `report-json`, and `report-markdown`. Report outputs are runner-local paths for subsequent steps in the same job. Partial results keep their reports and return exit code 2. A later step can use `if: ${{ !cancelled() && steps.mortis.outputs.report-json != '' }}` to consume available reports, including after a failure. Reports may include source evidence. Successful analysis with findings exits 0.
 

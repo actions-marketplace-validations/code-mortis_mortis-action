@@ -20,6 +20,8 @@ inputs:
     description: Optional API protocol override for the provider preset
   base-url:
     description: Optional API base URL override for the provider preset
+  provider-options:
+    description: 'Optional Mortis Engine provider options as a JSON object, such as {"prompt_caching":false}'
   model:
     description: Fallback model when the committed Mortis configuration has no model
   review-forks:
@@ -92,6 +94,7 @@ runs:
         MORTIS_PROVIDER: ${{ inputs.provider }}
         MORTIS_PROTOCOL: ${{ inputs.protocol }}
         MORTIS_BASE_URL: ${{ inputs.base-url }}
+        MORTIS_PROVIDER_OPTIONS: ${{ inputs.provider-options }}
         MORTIS_MODEL: ${{ inputs.model }}
         MORTIS_REVIEW_FORKS: ${{ inputs.review-forks }}
         MORTIS_AUTO_DESCRIBE: ${{ inputs.auto-describe }}
