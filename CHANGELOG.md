@@ -8,7 +8,7 @@ Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Eng
 
 ### Engine 0.1.18
 
-- Reviews run a second discovery pass by default on units where the first pass nominated a candidate. It roughly doubles token use and review time. Set `second_pass = false` in `mortis.toml` to disable it. With `incremental` or `skip_unchanged`, it runs only when you set `second_pass`, or when a manual full review disables both. A second pass that fails makes the review partial, so a severity policy reports `unevaluated`.
+- Reviews run a second discovery pass by default on units where the first pass nominated a candidate. It roughly doubles token use and review time. Set `second_pass = false` in `mortis.toml` to disable it. With `incremental` or `skip_unchanged`, it runs only when you set `second_pass = true`, or when a manual full review disables both and you did not set `second_pass = false`. A second pass that fails makes the review partial, so a severity policy reports `unevaluated`.
 - Anthropic and Amazon Bedrock connections request prompt caching. If your endpoint or model rejects it, set `provider-options: '{"prompt_caching":false}'`.
 - `review_sensitivity = "low_noise"` no longer reports low-severity issues.
 - Scans work again for Go repositories. Trivy's notice about severities from another vendor no longer makes a scan partial. A scan is partial when two paths differ only in letter case or Unicode normalization.

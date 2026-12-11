@@ -21,7 +21,7 @@ inputs:
   base-url:
     description: Optional API base URL override for the provider preset
   provider-options:
-    description: 'Optional Mortis Engine provider options as a JSON object, such as {"prompt_caching":false}'
+    description: 'Optional Mortis Engine provider options as a JSON object, such as {"prompt_caching":false}. Do not put secrets in it.'
   model:
     description: Fallback model when the committed Mortis configuration has no model
   review-forks:
