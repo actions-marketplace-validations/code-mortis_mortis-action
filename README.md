@@ -21,7 +21,7 @@ With an action commit that installs Mortis Engine 0.1.5 or later, users with rep
 - `/mortis ask Why does this change the default?` answers from the current diff with links to the source lines. To ask about a specific thread, copy its review comment permalink from **Files changed**. Post the question in **Conversation** with the permalink on its own final line. Mortis replies in **Conversation** for both same-repository and fork PRs.
 - `/mortis describe` updates the title and the Mortis summary block in the description. The rest of the description is preserved.
 
-The bundled workflow handles commands through `issue_comment` using the workflow on the default branch. Ask and describe use the configured review model and the existing `contents: read` and `pull-requests: write` permissions.
+The bundled workflow handles commands through `issue_comment` using the workflow on the default branch. Ask and describe use the configured review model and need only `contents: read` and `pull-requests: write`.
 
 With v0.2.3, `/mortis preview` shows selected files, exclusions and reasons, planned batches, and configured limits. It reads the full comparison scope using the target revision's policy and needs no model, provider key, or saved review history. A question with a review comment permalink includes available earlier messages from the selected thread. The newest question takes precedence within the Engine's 8,000-character limit.
 
@@ -45,7 +45,7 @@ Each fresh assessment sends the selected requirement and eligible PR diff to the
 
 When an Engine-supported replacement matches the complete line range in the current PR diff, the inline comment includes a GitHub suggestion. For workflow files, Mortis also checks that the resulting YAML parses and has unique mapping keys. Use **Commit suggestion** to apply the replacement to the PR branch.
 
-Set `auto_resolve = true` under `[review]` in the target branch's `mortis.toml` to verify findings carried by incremental review history. Mortis resolves a matching GitHub thread only after the Engine verifies the fix against the current PR head. Resolving threads from GitHub comments alone requires an Engine release with `review --prior-findings`.
+Set `auto_resolve = true` under `[review]` in the target branch's `mortis.toml` to verify findings carried by incremental review history. Mortis resolves a matching GitHub thread only after the Engine verifies the fix against the current PR head. Resolving threads from GitHub comments alone requires an Engine release with `review --prior-findings`. Grant `contents: write` to the review job. GitHub denies thread resolution for a token with `contents: read`, and verified fixes then stay in the report.
 
 ### Inline delivery and merge checks
 
