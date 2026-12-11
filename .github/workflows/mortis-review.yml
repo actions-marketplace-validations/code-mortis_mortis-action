@@ -23,10 +23,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       actions: read
-      contents: read
+      # GitHub requires write access to resolve threads for auto_resolve.
+      contents: write
       pull-requests: write
-      # Enable with check-linked-issues.
-      # issues: read
+      # Used by publish-check and fail-on-severity.
+      checks: write
+      # Used by check-linked-issues.
+      issues: read
     concurrency:
       group: mortis-review-${{ github.event.pull_request.number || github.event.issue.number }}
       queue: max
