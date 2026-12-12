@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.11 - 2026-12-12
+
 Mortis Action now installs Mortis Engine 0.1.21 and Trivy 0.77.0, which that Engine requires. Keep your `MORTIS_STATE_KEY`. Add `contents: write` to the review job if you use `auto_resolve`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
 
 - `auto_resolve` needs `contents: write` on the review job. GitHub denies thread resolution for a token with `contents: read`. The bundled workflow now grants it, and also `checks: write` and `issues: read`. It turns on `publish-check`. `fail-on-severity` and `check-linked-issues` stay off.
