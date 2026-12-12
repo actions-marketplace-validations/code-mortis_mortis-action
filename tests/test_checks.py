@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import run_mortis
 from mortis_action import checks, github
-from tests.helpers import ActionTestCase, pr_event
+from tests.helpers import ActionTestCase, engine_fields, pr_event
 
 
 class CheckTests(ActionTestCase):
@@ -30,7 +30,7 @@ class CheckTests(ActionTestCase):
         self.enterContext(patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "2", "GITHUB_JOB": "review"}))
 
     def finish(self, **options):
-        self.path.write_text(json.dumps(self.report))
+        self.path.write_text(json.dumps(self.report if "open_findings" in self.report else engine_fields(self.report)))
         args = {"check_id": "4", "threshold": "high", "status": self.report["status"], "report_path": self.path,
                 "superseded": False, "upload_failed": False, "cancelled": False, "warn": Mock(), **options}
         return checks.finish(self.api, self.revisions, **args)
@@ -71,7 +71,7 @@ class CheckTests(ActionTestCase):
                 self.assertEqual((payload["name"], payload["head_sha"]), (name, self.head))
 
     def test_open_counts_and_unchanged_policy_use_carried_history(self):
-        self.assertEqual(checks.report_counts(self.report), {"critical": 0, "high": 1, "medium": 0, "low": 1})
+        self.assertEqual(checks.report_counts(engine_fields(self.report)), {"critical": 0, "high": 1, "medium": 0, "low": 1})
         self.report.update(status="skipped", findings=[], comparison={"strategy": "skipped_unchanged"})
         self.report["coverage"].update(reused=["app.py"], completed=[])
         policy, code, summary = self.finish()
@@ -115,7 +115,7 @@ class CheckTests(ActionTestCase):
         self.api.pages.assert_not_called()
 
     def test_malformed_report_finishes_the_check_and_failed_patch_posts_a_notice(self):
-        self.report["findings"] = ["bad row"]
+        self.report["open_findings"] = ["bad row"]
         self.assertEqual(self.finish()[:2], ("unevaluated", 1))
         self.assertEqual(self.api.request.call_args.args[2]["conclusion"], "failure")
         self.api.request.reset_mock()
@@ -147,7 +147,7 @@ class CheckTests(ActionTestCase):
         self.api.request.assert_called_with("DELETE", "/issues/comments/2", allow_missing=True)
 
     def test_composite_finalizer_preserves_partial_exit_and_marks_failed_upload(self):
-        self.path.write_text(json.dumps(self.report))
+        self.path.write_text(json.dumps(engine_fields(self.report)))
         env = {"MORTIS_EXIT_CODE": "2", "MORTIS_FAIL_ON_SEVERITY": "critical", "MORTIS_PR_NUMBER": "42",
                "MORTIS_PR_BASE": self.base, "MORTIS_PR_HEAD": self.head, "MORTIS_CHECK_ID": "4",
                "MORTIS_RUN_STATUS": "partial", "MORTIS_REPORT_JSON": str(self.path), "MORTIS_UPLOAD_FAILED": "true"}
@@ -158,12 +158,12 @@ class CheckTests(ActionTestCase):
 
     def test_composite_finalizer_passes_an_advisory_partial_review_with_full_coverage(self):
         self.report.update(status="partial", workflow_status="partial")
-        self.path.write_text(json.dumps(self.report))
+        self.path.write_text(json.dumps(engine_fields(self.report)))
         env = {"MORTIS_EXIT_CODE": "2", "MORTIS_FAIL_ON_SEVERITY": "none", "MORTIS_PR_NUMBER": "42",
                "MORTIS_PR_BASE": self.base, "MORTIS_PR_HEAD": self.head, "MORTIS_CHECK_ID": "4",
                "MORTIS_RUN_STATUS": "partial", "MORTIS_REPORT_JSON": str(self.path)}
         with patch.dict(os.environ, env), patch.object(github, "GitHubAPI", return_value=self.api), patch("builtins.print"):
             self.assertEqual(run_mortis.finish_action(), 0)
             self.report["coverage"]["selected"].append("b.py")
-            self.path.write_text(json.dumps(self.report))
+            self.path.write_text(json.dumps(engine_fields(self.report)))
             self.assertEqual(run_mortis.finish_action(), 2)

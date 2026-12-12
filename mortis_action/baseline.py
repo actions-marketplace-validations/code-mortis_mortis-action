@@ -95,17 +95,7 @@ def main():
         with History(repo) as history:
             if operation == "save":
                 run_id, = args
-                row = history.row(run_id, "review")
-                report = history.report(run_id)
-                # Engine baseline checks and finding history use these fields from the last finalized run.
-                retained = {name: report[name] for name in (
-                    "schema_version", "base_sha", "head_sha", "status", "workflow_status", "coverage",
-                    "errors", "stage_errors", "settings", "findings", "history", "candidates",
-                )}
-                if "affected_callers" in report:
-                    retained.update(affected_callers=report["affected_callers"], units=report["units"])
-                plan = {"comparison": json.loads(row["plan"])["comparison"]}
-                payload = encode([run_id, row["started"], plan, retained]).encode()
+                payload = encode(history.export_review(run_id)).encode()
                 nonce = os.urandom(12)
                 if len(payload) + len(nonce) + 16 > MAX_BYTES:
                     raise ValueError("The review baseline exceeds the artifact size limit.")
@@ -115,16 +105,14 @@ def main():
                 data = sys.stdin.buffer.read(MAX_BYTES + 1)
                 if len(data) > MAX_BYTES:
                     raise ValueError("The review baseline exceeds the artifact size limit.")
-                run_id, started, plan, report = json.loads(cipher.decrypt(data[:12], data[12:], associated_data))
-                if report["schema_version"] != "mortis.review/v1":
-                    raise ValueError("Unsupported baseline report.")
-                # Engine scopes SHA-pinned reviews to their Git arguments. The artifact scopes
-                # this row to the PR, and Engine checks the original base, policy and ancestry on reuse.
-                with history.db:
-                    history.db.execute(
-                        "INSERT INTO runs (id, kind, scope, started, plan, report) VALUES (?, 'review', ?, ?, ?, ?)",
-                        (run_id, f"{base}...{head}", started, encode(plan), encode(report)),
-                    )
+                record = json.loads(cipher.decrypt(data[:12], data[12:], associated_data))
+                if isinstance(record, list):
+                    # Artifacts saved before the Engine export held [run_id, started, plan, report] and no decisions.
+                    run_id, started, plan, report = record
+                    record = {"schema_version": "mortis.review-export/v1", "run_id": run_id, "started": started,
+                              "plan": plan, "report": report, "triage": []}
+                # Engine checks the original base, policy and ancestry before it reuses the imported review.
+                history.import_review(record, base=base, head=head)
     except (InvalidTag, ValueError, KeyError, OSError, sqlite3.Error):
         return 1
     return 0

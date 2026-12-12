@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .github import BOT, GitHubForbidden, GitHubRequestError
-from .markdown import SEVERITIES
+from .markdown import SEVERITIES, severity
 
 NAME = "Mortis Review"
 NOTICE = "<!-- mortis-action:review-failure -->"
@@ -50,30 +50,12 @@ def start(api, pr, minimum_severity):
 
 
 def report_counts(report):
-    by_id = {
-        row["id"]: (row.get("snapshot") or {}).get("severity")
-        for row in report.get("history", []) if row["status"] == "open"
-    }
-    for index, finding in enumerate(report["findings"]):
-        identity = finding.get("id") or index
-        if finding.get("status", "open") == "open":
-            by_id[identity] = finding.get("severity")
-        else:
-            by_id.pop(identity, None)
+    """Count the open findings that the Engine listed, by severity."""
     counts = dict.fromkeys(SEVERITIES, 0)
-    for severity in by_id.values():
-        key = severity if severity in SEVERITIES else "unknown"
+    for finding in report["open_findings"]:
+        key = severity(finding)
         counts[key] = counts.get(key, 0) + 1
     return counts
-
-
-def fully_covered(report):
-    """True when every selected file was reviewed and no file, stage or affected caller review failed."""
-    coverage = report["coverage"]
-    covered = len(coverage.get("completed", [])) + len(coverage.get("reused", []))
-    return (covered == len(coverage["selected"]) and not coverage.get("waived") and not coverage.get("failed")
-            and not report.get("errors") and not report.get("stage_errors")
-            and (report.get("affected_callers") or {}).get("status") not in {"partial", "failed"})
 
 
 def verdict(report, status, threshold, revisions):
@@ -97,7 +79,7 @@ def verdict(report, status, threshold, revisions):
     empty = (not coverage["selected"] and not report.get("affected_callers") and not report.get("errors")
              and not any(warning.get("type") == "review_limit_reached" for warning in report.get("warnings", [])))
     complete = status == "completed" or (status == "skipped" and (reused or empty))
-    if threshold == "none" and status == "partial" and report.get("status") == "partial" and fully_covered(report):
+    if threshold == "none" and status == "partial" and report.get("status") == "partial" and report["fully_covered"]:
         # Only uncertain verdicts made this review partial. An advisory check reports them without failing.
         return "neutral", "advisory", summary + "\n\nSome verdicts were uncertain. Every selected file was reviewed."
     if (not complete or report.get("status") != status or report.get("workflow_status") != "completed" or coverage.get("waived")

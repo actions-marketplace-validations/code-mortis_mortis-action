@@ -136,15 +136,6 @@ def file_list(label, files):
     return body + "\n\n</details>"
 
 
-def earlier_open_findings(report):
-    current = {finding.get("id") for finding in report["findings"]}
-    return [
-        {**item["snapshot"], "source_sha": item["snapshot"].get("source_sha") or item.get("sha")}
-        for item in report.get("history", [])
-        if item["status"] == "open" and item["id"] not in current and item.get("snapshot")
-    ]
-
-
 def summary(report, status, run_url, *, full_review=False):
     coverage = report["coverage"]
     details = ""
@@ -165,7 +156,7 @@ def summary(report, status, run_url, *, full_review=False):
         if comparison:
             details += file_list("Files reviewed", coverage["completed"]) + file_list("Files reused", reused)
         done += len(reused)
-        if earlier := earlier_open_findings(report):
+        if earlier := report["earlier_open_findings"]:
             findings += f" · {len(earlier)} earlier open"
     else:
         done, selected = coverage["completed_files"], coverage["selected_files"]

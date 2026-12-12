@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import Mock, patch
 from urllib.request import HTTPRedirectHandler
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from mortis_engine import cli, config, gateway
 from mortis_engine.history import History, encode
 from mortis_engine.schemas import Response, Usage
@@ -187,6 +188,24 @@ class BaselineTests(ActionTestCase):
         self.assertEqual(skipped["comparison"]["strategy"], "skipped_unchanged")
         self.assertEqual(skipped["affected_callers"]["status"], "reused")
         self.assertEqual(skipped["units"], [{**unit, "status": "reused"} for unit in original["units"]])
+
+    def test_restores_an_artifact_saved_before_the_engine_export(self):
+        base = self.commit({"mortis.toml": "[review]\nskip_unchanged = true\n", "app.py": "a = 0\n"})
+        head = self.commit({"app.py": "a = 1\n"})
+        first = self.checkpoint("first")
+        original = self.review(first, base, head)
+        with patch.dict(os.environ, {"XDG_STATE_HOME": first.env["XDG_STATE_HOME"]}), History(first.repo) as history:
+            record = history.export_review(original["run_id"])
+        # Earlier action versions encrypted [run_id, started, plan, report].
+        legacy = encode([record["run_id"], record["started"], record["plan"], record["report"]]).encode()
+        nonce = os.urandom(12)
+        aad = f"{first.namespace}:123".encode()
+        second = self.checkpoint("second")
+        self.artifact(second, nonce + AESGCM(base64.b64decode(self.key)).encrypt(nonce, legacy, aad))
+        self.assertTrue(second.restore(base, head))
+        report = self.review(second, base, head)
+        self.assertEqual(report["comparison"]["strategy"], "skipped_unchanged")
+        self.assertEqual(report["comparison"]["baseline_run_id"], original["run_id"])
 
     def test_download_never_redirects_the_github_token(self):
         api = github.GitHubAPI("owner/repo", 42)

@@ -14,6 +14,7 @@ from tests.helpers import (
     ActionTestCase,
     FinishedPopen,
     comment_event,
+    engine_fields,
     pr_event,
     review_report,
 )
@@ -115,11 +116,11 @@ class PullRequestTests(ActionTestCase):
 
     def test_review_mode_is_visible_for_incremental_and_forced_full_reviews(self):
         report = review_report()
-        full = markdown.summary(report, "completed", "run-url", full_review=True)
+        full = markdown.summary(engine_fields(report), "completed", "run-url", full_review=True)
         self.assertIn("Full review requested manually", full)
         report.update(comparison={"strategy": "full", "reason": "no_baseline"},
                       coverage={"selected": [], "completed": []})
-        normal = markdown.summary(report, "completed", "run-url")
+        normal = markdown.summary(engine_fields(report), "completed", "run-url")
         self.assertIn("**full** (no baseline)", normal)
         scan = {"schema_version": "mortis.scan/v1", "findings": [], "commit": "abcd",
                 "coverage": {"completed_files": 0, "selected_files": 0}}
