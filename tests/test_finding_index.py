@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mortis_action import markdown, review
+from tests.helpers import engine_fields
 
 
 class FindingIndexTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class FindingIndexTests(unittest.TestCase):
         delivery.findings["inline-existing"] = [self.finding]
         report = {"findings": [], "history": [{"id": "prior", "status": "open", "sha": self.original,
                   "snapshot": {**self.finding, "content": "Earlier defect"}}]}
-        prior = markdown.earlier_open_findings(report)
+        prior = engine_fields(report)["earlier_open_findings"]
         sticky, overflow, omitted = review.finding_sections(delivery, prior, self.head, 10000)
         self.assertEqual((overflow, omitted), ("", 0))
         for first, second in (("Unanchored", "GitHub rejected"), ("GitHub rejected", "Routed to summary"),

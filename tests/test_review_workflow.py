@@ -8,7 +8,13 @@ from unittest.mock import patch
 
 import run_mortis
 from mortis_action import github, repository
-from tests.helpers import ActionTestCase, FinishedPopen, comment_event, pr_event
+from tests.helpers import (
+    ActionTestCase,
+    FinishedPopen,
+    comment_event,
+    engine_fields,
+    pr_event,
+)
 
 
 class ReviewWorkflowTests(ActionTestCase):
@@ -106,7 +112,7 @@ class ReviewWorkflowTests(ActionTestCase):
                 else:
                     report["findings"] = [{"id": "finding-" + self.head[:32], "severity": "high", "path": "app.py",
                                            "start_line": 2, "end_line": 2, "content": "Duplicate write"}]
-                Path(argv[-3]).write_text(json.dumps(report))
+                Path(argv[-3]).write_text(json.dumps(engine_fields(report)))
                 Path(argv[-1]).write_text("# Report")
             elif argv[1] == "ask":
                 self.assertEqual(argv[argv.index("--head") + 1], self.head)
@@ -223,7 +229,7 @@ class ReviewWorkflowTests(ActionTestCase):
                     {"severity": "high", "path": "summary.py", "start_line": i + 1, "end_line": i + 1,
                      "content": f"Finding {i} " + "é" * 370} for i in range(85)
                 ]
-                path.write_text(json.dumps(report))
+                path.write_text(json.dumps(engine_fields(report)))
             return result
 
         def move_pr_after_publish(method, path, data=None, **kwargs):

@@ -32,6 +32,13 @@ def comment_event(body="/mortis review"):
     }
 
 
+def engine_fields(report):
+    """Add the publication fields that Mortis Engine derives for each review report."""
+    from mortis_engine.review.workflows import outcome
+
+    return {**report, **outcome(report)}
+
+
 def review_report():
     return {
         "schema_version": "mortis.review/v1",

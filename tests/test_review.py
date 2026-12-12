@@ -7,12 +7,21 @@ import unittest
 from unittest.mock import Mock, patch
 
 from mortis_action import checks, github, linked_issues, markdown, review
-from tests.helpers import review_report
+from tests.helpers import engine_fields, review_report
 
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
         self.report = review_report()
+        def with_engine_fields(original):
+            def call(api, report, *args, **kwargs):
+                report.update(engine_fields(report))
+                return original(api, report, *args, **kwargs)
+            return call
+
+        # The Engine derives these fields from each final report; the tests edit reports between calls.
+        for name in ("publish", "dismiss_resolved"):
+            self.enterContext(patch.object(review, name, with_engine_fields(getattr(review, name))))
         self.api = Mock(pull="/pulls/42", issue="/issues/42/comments")
         self.api.is_current.return_value = True
         self.api.finding_threads.return_value = {}
@@ -308,7 +317,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(review.dismiss_resolved(self.api, self.report), 2)
         self.assertEqual(self.report["dismissed_findings"], [current, earlier])
         self.assertEqual([finding["content"] for finding in self.report["findings"]], ["Summary-only defect"])
-        self.assertEqual([finding["id"] for finding in markdown.earlier_open_findings(self.report)], [kept])
+        self.assertEqual([finding["id"] for finding in self.report["earlier_open_findings"]], [kept])
         self.assertEqual(checks.report_counts(self.report), {"critical": 1, "high": 0, "medium": 0, "low": 1})
 
         self.api.dismissed_findings.reset_mock()
@@ -467,7 +476,7 @@ class PublicationTests(unittest.TestCase):
             {"id": "finding-" + "3" * 32, "status": "resolved",
              "snapshot": {**prior, "content": "Resolved defect"}},
         ]
-        heading = markdown.summary(self.report, "completed", "https://github.com/owner/repo/actions/runs/123")
+        heading = markdown.summary(engine_fields(self.report), "completed", "https://github.com/owner/repo/actions/runs/123")
         self.assertIn("2/2 files covered", heading)
         self.assertIn("Files reviewed (1)", heading)
         self.assertIn("Files reused (1)", heading)

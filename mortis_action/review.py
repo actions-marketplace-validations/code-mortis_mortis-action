@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from itertools import batched
 from pathlib import Path
 
-from .checks import fully_covered
 from .github import (
     BOT,
     COMMENT_BODY_LIMIT,
@@ -23,7 +22,6 @@ from .github import (
 from .markdown import (
     SEVERITIES,
     contains_rendered_credential,
-    earlier_open_findings,
     finding_entry,
     overview,
     safe_text,
@@ -321,32 +319,24 @@ def prepare_inline(report, finding, lines, markers, threads, repo, workflow_pyth
 
 def dismiss_resolved(api, report):
     """Remove open findings whose thread a user with write access resolved. Return how many were removed."""
-    rows = [row for row in report.get("history", []) if row["status"] == "open"]
-    open_ids = {finding.get("id") for finding in report["findings"]} | {row["id"] for row in rows}
-    open_ids.discard(None)
+    open_ids = {finding["id"] for finding in report["open_findings"]} - {None}
     dismissed = open_ids and open_ids & api.dismissed_findings()
     if dismissed:
         report["findings"] = [finding for finding in report["findings"] if finding.get("id") not in dismissed]
-        for row in rows:
-            if row["id"] in dismissed:
+        for row in report.get("history", []):
+            if row["id"] in dismissed and row["status"] == "open":
                 row["status"] = "dismissed"
+        for name in ("open_findings", "earlier_open_findings"):
+            report[name] = [finding for finding in report[name] if finding.get("id") not in dismissed]
         report["dismissed_findings"] = sorted(dismissed)
     return len(dismissed)
 
 
 def resolve_verified(api, report, threads, delivery):
-    complete = report["status"] in {"completed", "skipped"} and report.get("workflow_status") == "completed"
-    # An uncertain verdict on another finding does not weaken a completed "fixed" verification.
-    uncertain_only = report["status"] in {"completed", "skipped", "partial"} and fully_covered(report)
-    if not threads or report["coverage"].get("waived") or not (complete or uncertain_only):
+    # The Engine lists only fixes that a sufficiently complete review verified at this head.
+    verified = {(row["id"], row["source_sha"]) for row in report["verified_fixes"]}
+    if not threads or not verified:
         return True
-    verified = {
-        (row["id"], verification["original_sha"])
-        for row in report.get("history", [])
-        if row["status"] == "resolved" and (verification := row.get("verification"))
-        and verification["status"] == "completed" and verification["verdict"] == "fixed"
-        and verification["head_sha"] == report["head_sha"]
-    }
     unreadable = False
     for thread_id, finding in threads.items():
         if (finding["id"], finding["source_sha"]) in verified:
@@ -445,7 +435,7 @@ def publish(api, report, heading, *, repo=None, workflow_python=None, threads=No
         delivery.warnings.append("GitHub could not confirm delivery of all inline comments. See the PR summary for affected findings.")
 
     prefix = f"{SUMMARY_MARKER}\n{heading}" + change_overview(report, previous)
-    prior = earlier_open_findings(report)
+    prior = report["earlier_open_findings"]
     run_id = os.environ.get("GITHUB_RUN_ID")
     server, repository = os.environ.get("GITHUB_SERVER_URL"), os.environ.get("GITHUB_REPOSITORY")
     destination = (f"[workflow run summary]({server.rstrip('/')}/{repository}/actions/runs/{run_id}#summary)"

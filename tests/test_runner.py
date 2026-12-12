@@ -14,6 +14,7 @@ from tests.helpers import (
     ActionTestCase,
     FinishedPopen,
     comment_event,
+    engine_fields,
     pr_event,
     review_report,
 )
@@ -162,7 +163,7 @@ class RunnerTests(ActionTestCase):
                 for item in prior:
                     self.assertNotIn("github_anchor", item)
                     self.assertNotIn("evidence_digest", item)
-            Path(argv[-3]).write_text(json.dumps(report))
+            Path(argv[-3]).write_text(json.dumps(engine_fields(report)))
             Path(argv[-1]).write_text("# Report")
             return subprocess.CompletedProcess(argv, 2, "", "")
 
