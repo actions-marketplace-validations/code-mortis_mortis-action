@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Engine requires. Keep your `MORTIS_STATE_KEY`. Add `contents: write` to the review job if you use `auto_resolve`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
+Mortis Action now installs Mortis Engine 0.1.21 and Trivy 0.77.0, which that Engine requires. Keep your `MORTIS_STATE_KEY`. Add `contents: write` to the review job if you use `auto_resolve`. The Engine version is part of the incremental reuse check, so the first incremental PR review after upgrading checks the full diff and carries forward open findings from saved history.
 
 - `auto_resolve` needs `contents: write` on the review job. GitHub denies thread resolution for a token with `contents: read`. The bundled workflow now grants it, and also `checks: write` and `issues: read`. It turns on `publish-check`. `fail-on-severity` and `check-linked-issues` stay off.
 - A finding is dismissed when a user with write access resolves its Mortis thread. It leaves the summary and the `fail-on-severity` count. A thread resolved by another user, such as an external PR author, does not dismiss the finding. Unresolve the thread to list it again.
@@ -11,6 +11,14 @@ Mortis Action now installs Mortis Engine 0.1.18 and Trivy 0.77.0, which that Eng
 - The summary of a partial review states the uncertain assessments and fix verifications.
 - A PR review stops within about a minute when the PR head changes. Before, it ran to the end and then discarded its result, and the review of the new head waited in the queue.
 - New optional `provider-options` input. It passes a JSON object of Engine provider options to the connection, for example `'{"prompt_caching":false}'` or `'{"timeout_sec":600}'`.
+- The encrypted review history now uses the Engine export and import, and the merge-policy count, the earlier open findings, full coverage and verified fixes come from the Engine report. The Action no longer writes to the Engine database or repeats these rules. The results do not change. Review history saved by earlier versions is still restored.
+
+### Engine 0.1.19 to 0.1.21
+
+- Fix verification explanations use the configured `language`.
+- A provider HTTP 402 response is reported as a quota error and is not retried.
+- When Trivy fails, the scan report is redacted like a completed report. A scan with a time limit above five minutes can use all of it.
+- A path that cannot be used as evidence, or an earlier scan finding that fails its own checks, makes a scan partial instead of stopping it.
 
 ### Engine 0.1.18
 
